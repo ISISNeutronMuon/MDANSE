@@ -15,6 +15,8 @@
 #
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from qtpy.QtGui import QIntValidator
 from qtpy.QtWidgets import QLabel, QLineEdit
 
@@ -105,6 +107,6 @@ class FramesWidget(WidgetBase):
             result.append(val)
         return result
 
-    def set_value_manually(self, new_input: str):
+    def set_value_manually(self, new_input: Sequence[int]):
         for n, field in enumerate(self._fields):
             field.setText(str(new_input[n]))
