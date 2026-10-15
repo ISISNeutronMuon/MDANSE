@@ -15,15 +15,12 @@
 #
 from __future__ import annotations
 
-import copy
-from enum import Enum
 from functools import partial
 from itertools import count
-from typing import Any, NamedTuple, NoReturn, overload
 
 import matplotlib.pyplot as mpl
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from qtpy.QtCore import QEvent, QObject, Qt, Signal, Slot
+from qtpy.QtCore import Qt, Signal, Slot
 from qtpy.QtGui import (
     QStandardItem,
     QStandardItemModel,
@@ -31,29 +28,21 @@ from qtpy.QtGui import (
     QUndoStack,
 )
 from qtpy.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QDialog,
-    QDoubleSpinBox,
     QGridLayout,
     QHBoxLayout,
-    QLabel,
     QLayout,
     QLineEdit,
     QListWidget,
-    QMessageBox,
     QPushButton,
-    QSpinBox,
-    QSplitter,
     QStackedWidget,
     QTableView,
-    QTableWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from MDANSE_GUI.Plots.Ops.Op import (
-    HasStats,
     HasStatsMult,
     HasStatsSingle,
     Op,
@@ -252,7 +241,7 @@ class PlotTransformWidget(QDialog):
             [
                 str(x)
                 for x in Plotter.raw_names()
-                if str(x) not in {"Text", "Heatmap", "Vectors", "Vectors3D"}
+                if str(x) not in {"Text", "Heatmap", "Vectors", "Vectors3D", "Grouped"}
             ]
         )
         self._plotter_select.currentTextChanged.connect(self.set_plotter)

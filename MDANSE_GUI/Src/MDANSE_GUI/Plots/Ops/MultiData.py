@@ -22,7 +22,6 @@ import numpy as np
 
 from MDANSE.IO.IOUtils import UCEnum
 from MDANSE.util_types import FloatArray
-from MDANSE_GUI.Plots.Ops.Basic import Normalise
 from MDANSE_GUI.Plots.Ops.Op import Op
 
 

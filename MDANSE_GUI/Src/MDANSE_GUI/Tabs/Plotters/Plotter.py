@@ -15,9 +15,7 @@
 #
 from __future__ import annotations
 
-import copy
 import csv
-import enum
 import math
 
 try:
@@ -26,7 +24,7 @@ try:
     mixbox_available = True
 except ImportError:
     mixbox_available = False
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, TextIO
+from typing import TYPE_CHECKING, ClassVar, Literal, TextIO
 
 import numpy as np
 from matplotlib import rcParams
@@ -34,9 +32,8 @@ from matplotlib.colors import to_rgb
 from more_itertools import consumer
 
 from MDANSE.Core.RegisterFactory import RegisterFactory
-from MDANSE.IO.IOUtils import UCDict, UCEnum
+from MDANSE.IO.IOUtils import UCDict
 from MDANSE.MLogging import LOG
-from MDANSE.util_types import FloatArray
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterator
