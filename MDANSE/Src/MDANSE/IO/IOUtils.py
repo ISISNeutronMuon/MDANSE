@@ -30,12 +30,29 @@ from collections.abc import (
 )
 from enum import Enum
 from functools import partial, singledispatch
-from itertools import count, filterfalse, islice
+from itertools import count, filterfalse, islice, tee
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, SupportsComplex, TypeVar, overload
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Protocol,
+    SupportsComplex,
+    TypeAlias,
+    TypeVar,
+    overload,
+)
 
 import numpy as np
-from more_itertools import first, first_true, last, take, value_chain
+from fontTools.merge.layout import first
+from more_itertools import (
+    first_true,
+    ilen,
+    last,
+    prepend,
+    spy,
+    take,
+    value_chain,
+)
 
 from MDANSE.MLogging import LOG
 
@@ -423,10 +440,10 @@ def get_trailing_digits(inp: str) -> tuple[str, int]:
 
 
 def summarise_array(
-    array: Sequence,
+    array: Iterable,
     *,
-    rows: int = 20,
-    cols: int = 6,
+    rows: int | None = 20,
+    cols: int | None = 6,
     show: int = 3,
     arr_fmt: str | None = None,
     separator: str = ",",
@@ -442,116 +459,7 @@ def summarise_array(
 
     Parameters
     ----------
-    array : Sequence
-        Array to summarise.
-    maxlen : int
-        Maximum length before elision (min 4).
-    show : int
-        Number of elements to show.
-    arr_fmt : str, optional
-        Format values in array before printing.
-
-    Returns
-    -------
-    str
-        Summarised array.
-    """
-    if isinstance(first(array), Sequence):
-        summarise_array_2D(
-            array,
-            rows=rows,
-            cols=cols,
-            show=show,
-            arr_fmt=arr_fmt,
-            separator=separator,
-            placeholder=placeholder,
-            placeholder_vert=placeholder_vert,
-            placeholder_diag=placeholder_diag,
-        )
-    else:
-        summarise_array_1D(
-            array,
-            maxlen=cols,
-            show=show,
-            arr_fmt=arr_fmt,
-            separator=separator,
-            placeholder=placeholder,
-        )
-
-
-def summarise_array_1D(
-    array: Sequence,
-    *,
-    maxlen: int = 6,
-    show: int = 3,
-    arr_fmt: str | None = None,
-    separator=", ",
-    placeholder="...",
-) -> str:
-    """
-    Return a summarised string of the array.
-
-    Long arrays are elided with ``placeholder``.
-    Short arrays are left as-is.
-
-    Parameters
-    ----------
-    array : Sequence
-        Array to summarise.
-    maxlen : int
-        Maximum length before elision (min 4).
-    show : int
-        Number of elements to show.
-    arr_fmt : str, optional
-        Format values in array before printing.
-
-    Returns
-    -------
-    str
-        Summarised array.
-
-    Examples
-    --------
-    >>> summarise_array_1D(range(10))
-    '0, 1, 2, ..., 9'
-    >>> summarise_array_1D(range(4))
-    '0, 1, 2, 3'
-    >>> summarise_array_1D(range(10), maxlen=15)
-    '0, 1, 2, 3, 4, 5, 6, 7, 8, 9'
-    >>> summarise_array_1D(range(10), show=6)
-    '0, 1, 2, 3, 4, 5, ..., 9'
-    >>> summarise_array_1D([x / 3 for x in range(10)], arr_fmt="3.1f")
-    '0.0, 0.3, 0.7, ..., 3.0'
-    """
-    fmt = str if arr_fmt is None else lambda x: format(x, arr_fmt)
-    arr = map(fmt, array)
-
-    if maxlen is None or len(array) <= maxlen or len(array) < show + 1:
-        return separator.join(arr)
-
-    return separator.join(value_chain(take(show, arr), placeholder, last(arr)))
-
-
-def summarise_array_2D(
-    array: Sequence[Sequence],
-    *,
-    rows: int = 6,
-    cols: int = 6,
-    show: int = 3,
-    arr_fmt: str | None = None,
-    separator: str = ",",
-    placeholder: str = "...",
-    placeholder_vert: str = "⋮",
-    placeholder_diag: str = "⋱",
-) -> str:
-    """Return a summarised string of the array.
-
-    Long arrays are elided with ``placeholder``.
-    Short arrays are left as-is.
-
-    Parameters
-    ----------
-    array : Sequence[Sequence]
+    array : Iterable
         Array to summarise.
     rows : int
         Max rows to display.
@@ -574,33 +482,187 @@ def summarise_array_2D(
     -------
     str
         Summarised array.
+    """
+    (trial,), array = spy(array)
+    if isinstance(trial, Iterable):
+        return summarise_array_2D(
+            array,
+            rows=rows,
+            cols=cols,
+            show=show,
+            arr_fmt=arr_fmt,
+            separator=separator,
+            placeholder=placeholder,
+            placeholder_vert=placeholder_vert,
+            placeholder_diag=placeholder_diag,
+        )
+
+    return summarise_array_1D(
+        array,
+        maxlen=cols,
+        show=show,
+        arr_fmt=arr_fmt,
+        separator=separator,
+        placeholder=placeholder,
+    )
+
+
+_FmtTyp: TypeAlias = str | Callable[[Any], str] | None
+
+
+def _safe_fmt(fmt: _FmtTyp) -> Callable[[Any], str]:
+    if fmt in [str, None, ""]:
+        return str
+
+    if isinstance(fmt, str):
+
+        def _inner(x: Any) -> str:
+            try:
+                return format(x, fmt)
+            except ValueError:
+                return str(x)
+    else:
+
+        def _inner(x: Any) -> str:
+            try:
+                return fmt(x)
+            except ValueError:
+                return str(x)
+
+    return _inner
+
+
+def summarise_array_1D(
+    array: Iterable,
+    *,
+    maxlen: int | None = 6,
+    show: tuple[int] | int | None = None,
+    arr_fmt: _FmtTyp = None,
+    separator=", ",
+    placeholder="...",
+) -> str:
+    """
+    Return a summarised string of the array.
+
+    Long arrays are elided with ``placeholder``.
+    Short arrays are left as-is.
+
+    Parameters
+    ----------
+    array : Iterable
+        Array to summarise.
+    maxlen : int
+        Maximum length before elision (min 4).
+    show : int
+        Number of elements to show.
+    arr_fmt : str, optional
+        Format values in array before printing.
+
+    Returns
+    -------
+    str
+        Summarised array.
+
+    Examples
+    --------
+    >>> summarise_array_1D(range(10), show=4)
+    '0, 1, 2, ..., 9'
+    >>> summarise_array_1D(range(4))
+    '0, 1, 2, 3'
+    >>> summarise_array_1D(range(10), maxlen=15)
+    '0, 1, 2, 3, 4, 5, 6, 7, 8, 9'
+    >>> summarise_array_1D(range(10), show=6)
+    '0, 1, 2, 3, 4, ..., 9'
+    >>> summarise_array_1D(range(6), show=5, maxlen=4)
+    '0, 1, 2, 3, ..., 5'
+    >>> summarise_array_1D(range(6), show=6, maxlen=4)
+    '0, 1, 2, 3, 4, 5'
+
+    # Also able to work with Generators
+    >>> summarise_array_1D((x / 3 for x in range(10)), show=4, arr_fmt="3.1f")
+    '0.0, 0.3, 0.7, ..., 3.0'
+    """
+    match show:
+        case [int() as x]:
+            show = x
+        case int() as x:
+            show = x
+        case None:
+            show = maxlen or 0
+
+    fmt = _safe_fmt(arr_fmt)
+
+    array, tmp = tee(iter(array))
+    arr_len = ilen(tmp)
+    arr = map(fmt, array)
+
+    if maxlen is None or arr_len <= max(maxlen, show):
+        return separator.join(arr)
+
+    if show <= 1:
+        return placeholder
+
+    return separator.join(value_chain(take(show - 1, arr), placeholder, last(arr)))
+
+
+def summarise_array_2D(
+    array: Iterable[Iterable],
+    *,
+    rows: int | None = 6,
+    cols: int | None = 6,
+    show: tuple[int, int] | int | None = None,
+    arr_fmt: _FmtTyp = None,
+    separator: str = ",",
+    placeholder: str = "...",
+    placeholder_vert: str = "⋮",
+    placeholder_diag: str = "⋱",
+) -> str:
+    """Return a summarised string of the array.
+
+    Long arrays are elided with ``placeholder``.
+    Short arrays are left as-is.
+
+    Parameters
+    ----------
+    array : Iterable[Iterable]
+        Array to summarise.
+    rows : int
+        Max rows to display.
+    cols : int
+        Max columns to display.
+    show : tuple[int, int] or int or None
+        Number to show in data.
+
+        - `None` elides to rows/cols.
+        - tuple sets rows/cols respectively.
+        - int sets both.
+    arr_fmt : str, optional
+        Format values in array before printing.
+    separator : str
+        Character separating columns.
+    placeholder : str
+        Character denoting truncated array.
+    placeholder_vert : str
+        Character denoting truncated array (vertical).
+    placeholder_diag : str
+        Character denoting truncated array (diagonal).
+
+    Returns
+    -------
+    str
+        Summarised array.
 
     Examples
     --------
     >>> import numpy as np
-    >>> print(summarise_array_2D(np.eye(10, 10)))
+    >>> print(summarise_array_2D(np.eye(10, 10), show=(5, 4)))
     1.0,0.0,0.0,...,0.0
     0.0,1.0,0.0,...,0.0
     0.0,0.0,1.0,...,0.0
     0.0,0.0,0.0,...,0.0
      ⋮   ⋮   ⋮   ⋱
     0.0,0.0,0.0,...,1.0
-    >>> print(summarise_array_2D(
-    ...       np.eye(10, 10),
-    ...       rows=15,
-    ...       placeholder="???",
-    ...       separator=" | "))
-    1.0 | 0.0 | 0.0 | ??? | 0.0
-    0.0 | 1.0 | 0.0 | ??? | 0.0
-    0.0 | 0.0 | 1.0 | ??? | 0.0
-    0.0 | 0.0 | 0.0 | ??? | 0.0
-    0.0 | 0.0 | 0.0 | ??? | 0.0
-    0.0 | 0.0 | 0.0 | ??? | 0.0
-    0.0 | 0.0 | 0.0 | ??? | 0.0
-    0.0 | 0.0 | 0.0 | ??? | 0.0
-    0.0 | 0.0 | 0.0 | ??? | 0.0
-    0.0 | 0.0 | 0.0 | ??? | 1.0
-    >>> print(summarise_array_2D(np.eye(10, 10), rows=15, cols=10))
+    >>> print(summarise_array_2D(np.eye(10, 10), rows=15, cols=None))
     1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
     0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
     0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
@@ -611,28 +673,71 @@ def summarise_array_2D(
     0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0
     0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0
     0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0
+
+    # Also able to work with Generators
+    >>> print(summarise_array_2D(
+    ...       ([x*y for x in range(10)] for y in range(10)),
+    ...       arr_fmt="2d",
+    ...       rows=15,
+    ...       show=4,
+    ...       placeholder="???",
+    ...       separator=" | "))
+     0 |  0 |  0 | ??? |  0
+     0 |  1 |  2 | ??? |  9
+     0 |  2 |  4 | ??? | 18
+     0 |  3 |  6 | ??? | 27
+     0 |  4 |  8 | ??? | 36
+     0 |  5 | 10 | ??? | 45
+     0 |  6 | 12 | ??? | 54
+     0 |  7 | 14 | ??? | 63
+     0 |  8 | 16 | ??? | 72
+     0 |  9 | 18 | ??? | 81
     """
+    match show:
+        case (int() as r, int() as c):
+            show_row, show_col = r, c
+        case int():
+            show_row = show_col = show
+        case None:
+            show_row, show_col = (rows or 0), (cols or 0)
+
     summarise_row = partial(
         summarise_array_1D,
         maxlen=cols,
-        show=show,
+        show=show_col,
         arr_fmt=arr_fmt,
         separator=separator,
         placeholder=placeholder,
     )
+    array = iter(array)
 
+    sample = list(first(array))
+
+    array = prepend(sample, array)
+    array, tmp = tee(array)
 
     outp = map(summarise_row, array)
-    if rows is None or len(array) <= rows or len(array) < show + 1:
+
+    n_rows = ilen(tmp) + (1 if sample else 0)
+    n_cols = min(cols or len(sample), len(sample))
+
+    if rows is None or n_rows <= max(rows, show_row):
         return "\n".join(outp)
 
-    fmt = str if arr_fmt is None else lambda x: format(x, arr_fmt)
-    col_width = len(fmt(first(first(array)))) + len(separator)
+    fmt = _safe_fmt(arr_fmt)
+    col_width = max(len(fmt(elem)) for elem in sample) + len(separator)
+
     placeholder_line = (
-        f"{placeholder_vert:^{col_width}}" * (cols - 3)
+        f"{placeholder_vert:^{col_width}}" * (n_cols - 3)
         + f"{placeholder_diag:^{len(placeholder)}}".rstrip()
     )
-    return "\n".join(value_chain(take(rows - 2, outp), placeholder_line, last(outp)))
+
+    if show_row <= 1:
+        return placeholder_line
+
+    return "\n".join(
+        value_chain(take(show_row - 1, outp), placeholder_line, last(outp))
+    )
 
 
 @overload
