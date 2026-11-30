@@ -6,3 +6,10 @@ A list of fixes.
 
 **To test**
 Please describe the tests that were run to verify the changes.
+
+**AI disclosure**
+Was this PR created using an AI coding assistant, agent, LLM or similar? Yes/No
+Model: None
+Harness: None
+
+Please keep in mind that, independent of what tools were used to create the code, you are still the person responsible for the correctness and validity of the changes you commit.
