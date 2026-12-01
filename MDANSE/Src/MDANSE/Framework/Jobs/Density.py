@@ -112,6 +112,13 @@ class Density(IJob):
             axis="density/axes/time",
             units="1/cm3",
         )
+        self._outputData.add(
+            "density/cell_volume",
+            "LineOutputVariable",
+            (self._n_frames,),
+            axis="density/axes/time",
+            units="nm3",
+        )
 
     def run_step(self, index):
         """
@@ -127,17 +134,19 @@ class Density(IJob):
         conf = self.trajectory.configuration(frame_index)
 
         try:
-            cell_volume = conf.unit_cell.volume * measure(1.0, "nm3").toval("cm3")
+            cell_volume_nm3 = conf.unit_cell.volume
         except Exception:
             raise DensityError(
                 "Density cannot be computed for chemical system without a defined simulation box. "
                 "You can add a box using TrajectoryEditor."
             ) from None
-        if abs(cell_volume) < 1e-31:
+        if abs(cell_volume_nm3) < 1e-10:
             raise DensityError(
-                f"Non-physical cell volume: {cell_volume}. Density will not be calculated."
+                f"Non-physical cell volume: {cell_volume_nm3} nm^3. Density will not be calculated."
                 "You can change the unit cell using TrajectoryEditor."
             )
+
+        cell_volume = cell_volume_nm3 * measure(1.0, "nm3").toval("cm3")
 
         atomic_density = self._n_atoms / cell_volume
 
@@ -152,7 +161,7 @@ class Density(IJob):
             / cell_volume
         )
 
-        return index, (atomic_density, mass_density)
+        return index, (atomic_density, mass_density, cell_volume_nm3)
 
     def combine(self, index, x):
         """
@@ -164,8 +173,8 @@ class Density(IJob):
         """
 
         self._outputData["density/atomic/density"][index] = x[0]
-
         self._outputData["density/mass/density"][index] = x[1]
+        self._outputData["density/cell_volume"][index] = x[2]
 
     def finalize(self):
         """
