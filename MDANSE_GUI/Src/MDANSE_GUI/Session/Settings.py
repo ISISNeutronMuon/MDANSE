@@ -86,6 +86,9 @@ class GUISettings(QStandardItemModel):
         self.clear()
 
         for section, settings in self.settings.items():
+            if not any(setting.visible for setting in settings.values()):
+                continue
+
             section_item = QStandardItem(section)
             section_item.setData(section)
             section_item.setEditable(False)

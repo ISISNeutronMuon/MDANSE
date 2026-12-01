@@ -73,6 +73,7 @@ class PlotSelectionTab(GeneralTab):
         if self.reopen_results:
             for result in self.open_results:
                 self.load_results(result)
+            self.tab_notification()
 
     @Slot()
     def _update_mda(self):
