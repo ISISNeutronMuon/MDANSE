@@ -148,7 +148,12 @@ class ExtXYZColumnMapConfigurator(IConfigurator):
 
         def find_array_key(keys: Iterable[Reference], *trial: str) -> Reference | None:
             if key := first(
-                (key for key in keys for elem in trial if elem in key.file),
+                (
+                    key
+                    for key in keys
+                    for elem in trial
+                    if elem in key.file and key.key == "pos"
+                ),
                 default=None,
             ):  # Filename contains property
                 return key
