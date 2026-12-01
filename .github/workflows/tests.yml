@@ -18,6 +18,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macOS-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+        exclude:
+          - python-version: ${{ github.event_name != 'pull_request' || '3.12' }}
+          - python-version: ${{ github.event_name != 'pull_request' || '3.13' }}
 
     if: ${{ !contains( github.ref, 'legacy' ) }}
     steps:
@@ -42,8 +45,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-       os: [ubuntu-latest, windows-latest, macOS-latest]
-       python-version: ["3.11", "3.12", "3.13", "3.14"]
+        os: [ubuntu-latest, windows-latest, macOS-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        exclude:
+          - python-version: ${{ github.event_name != 'pull_request' || '3.12' }}
+          - python-version: ${{ github.event_name != 'pull_request' || '3.13' }}
 
     steps:
       - uses: actions/checkout@v7
@@ -85,6 +91,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macOS-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+        exclude:
+          - python-version: ${{ github.event_name != 'pull_request' || '3.12' }}
+          - python-version: ${{ github.event_name != 'pull_request' || '3.13' }}
 
     defaults:
       run:
