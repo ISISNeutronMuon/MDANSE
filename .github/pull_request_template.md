@@ -8,7 +8,9 @@ A list of fixes.
 Please describe the tests that were run to verify the changes.
 
 **AI disclosure**
-- [ ] This PR was created using an AI coding assistant, agent, LLM or similar?
+
+- [ ] This PR was created using an AI coding assistant, agent, LLM or similar.
+
 Model: None
 Harness: None
 
