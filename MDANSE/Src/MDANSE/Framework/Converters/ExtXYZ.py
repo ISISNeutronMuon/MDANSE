@@ -51,7 +51,7 @@ class ExtXYZ(Converter):
     settings["xyz_file"] = (
         "MultiFileWithAtomDataConfigurator",
         {
-            "wildcard": "XYZ and ExtXYZ files (*.xyz, *.extxyz);;All files (*)",
+            "wildcard": "XYZ and ExtXYZ files (*.xyz *.extxyz);;All files (*)",
             "default": "INPUT_FILENAME.xyz",
             "label": "Input file",
             "parser": ExtXYZFile,
