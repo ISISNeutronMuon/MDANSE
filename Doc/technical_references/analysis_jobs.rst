@@ -992,7 +992,7 @@ Voronoi
 Performs the Voronoi analysis of available volume per atom.
 
 Computes the volume of each Voronoi cell and corresponding 'neighbourhood'
-statistics for 3d systems. Vornoi diagram and Delaunay tesselation are
+statistics for 3d systems. Voronoi diagram and Delaunay tesselation are
 used as implemented in scipy.spatial module. Replicas of atoms from
 the simulation box will be included in the calculation within
 a finite distance from the box wall (given in nm).
