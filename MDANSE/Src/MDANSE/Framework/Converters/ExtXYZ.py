@@ -51,7 +51,7 @@ class ExtXYZ(Converter):
     settings["xyz_file"] = (
         "MultiFileWithAtomDataConfigurator",
         {
-            "wildcard": "XYZ files (*.xyz);;ExtXYZ files (*.extxyz);;All files (*)",
+            "wildcard": "XYZ and ExtXYZ files (*.xyz, *.extxyz);;All files (*)",
             "default": "INPUT_FILENAME.xyz",
             "label": "Input file",
             "parser": ExtXYZFile,
@@ -219,14 +219,16 @@ class ExtXYZ(Converter):
         elif cell_key := self.column_mapping.get("unit_cell"):
             unit_cell = UnitCell(frames[cell_key.file].cell * units["unit_cell"])
 
-        elif (cell := first(
-            (
-                f.cell
-                for f in frames.values()
-                if getattr(f, "cell", None) is not None and f.cell.any()
-            ),
-            default=None,
-        ) is not None):
+        elif (
+            cell := first(
+                (
+                    f.cell
+                    for f in frames.values()
+                    if getattr(f, "cell", None) is not None and f.cell.any()
+                ),
+                default=None,
+            )
+        ) is not None:
             unit_cell = UnitCell(cell * units["unit_cell"])
 
         else:
