@@ -45,6 +45,7 @@ class ExtXYZ(Converter):
 
     enabled = extxyz_available
     label = "ExtXYZ"
+    category = ("Converters", "General")
     requires_extras = ("extxyz",)
 
     settings = {}

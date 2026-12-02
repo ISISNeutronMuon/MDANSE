@@ -38,7 +38,6 @@ class CASTEP(Converter):
 
     enabled = co_available
     requires_extras = ("castep",)
-    category = ("Converters", "General")
     label = "CASTEP"
 
     settings = {}
