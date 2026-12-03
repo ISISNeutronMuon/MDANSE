@@ -286,12 +286,7 @@ class DatasetFormatter:
         except KeyError:
             best_unit, best_axis = dataset.longest_axis()
 
-        if self._is_preview:
-            curves_limit = self._preview_columns if flip_array else self._preview_lines
-        else:
-            curves_limit = (
-                dataset._data.shape[0] if flip_array else dataset._data.shape[1]
-            )
+        curves_limit = dataset._data.shape[0] if flip_array else dataset._data.shape[1]
 
         # Add corner nil
         xaxis = prepend("_", new_axes[axis_numbers[flip_array]].flat)
