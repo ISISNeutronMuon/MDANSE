@@ -15,13 +15,13 @@
 #
 from __future__ import annotations
 
-from itertools import islice
 from itertools import product as cart_prod
 from typing import TYPE_CHECKING
 
 from more_itertools import collapse, prepend, transpose
 
 from MDANSE.Framework.Units import measure
+from MDANSE.IO.IOUtils import summarise_array_2D
 from MDANSE.MLogging import LOG
 from MDANSE_GUI.Tabs.Plotters.Plotter import Plotter
 
@@ -141,25 +141,14 @@ class DatasetFormatter:
         separator: str = ",",
     ):
         """Combine the header text with the data array into a string."""
-        if self._is_preview:
-            data = islice(data_array, self._preview_lines)
-            data = (islice(x, self._preview_columns) for x in data)
-        else:
-            data = data_array
 
-        text_data = "\n".join(
-            separator.join(
-                str(round(x, self._rounding_prec))
-                if hasattr(x, "__round__")
-                else str(x)
-                for x in line
-            )
-            for line in data
+        text_data = summarise_array_2D(
+            data_array,
+            rows=self._preview_lines if self._is_preview else None,
+            cols=self._preview_columns if self._is_preview else None,
+            arr_fmt=f".{self._rounding_prec}f",
+            separator=separator,
         )
-
-        # If not empty
-        if self._is_preview and next(data_array, None) is not None:
-            text_data += "\n..."
 
         new_header = "\n".join(header_lines)
         return new_header + "\n" + text_data
@@ -297,12 +286,7 @@ class DatasetFormatter:
         except KeyError:
             best_unit, best_axis = dataset.longest_axis()
 
-        if self._is_preview:
-            curves_limit = self._preview_columns if flip_array else self._preview_lines
-        else:
-            curves_limit = (
-                dataset._data.shape[0] if flip_array else dataset._data.shape[1]
-            )
+        curves_limit = dataset._data.shape[0] if flip_array else dataset._data.shape[1]
 
         # Add corner nil
         xaxis = prepend("_", new_axes[axis_numbers[flip_array]].flat)
