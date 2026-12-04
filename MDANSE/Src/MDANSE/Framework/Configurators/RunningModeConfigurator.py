@@ -43,7 +43,7 @@ class RunningModeConfigurator(IConfigurator):
         self.prediction = PredictionSettings(
             key="total_ram", label="Expected total RAM", unit="MB"
         )
-        self["total_ram"] = "?"
+        self["total_ram"] = ["?"]
 
     def configure(self, value):
         """
@@ -86,7 +86,7 @@ class RunningModeConfigurator(IConfigurator):
             ]
             try:
                 self["total_ram"] = [slots * ram_per_process]
-            except Exception:
+            except (TypeError, ValueError):
                 self.warning_status = (
                     "Could not calculate the expected memory requirements."
                 )

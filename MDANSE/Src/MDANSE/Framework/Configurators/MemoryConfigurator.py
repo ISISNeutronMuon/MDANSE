@@ -15,9 +15,7 @@
 #
 from __future__ import annotations
 
-import os
-
-from MDANSE.Core.Settings import Option, Settings
+from MDANSE.Core.Settings import Setting
 from MDANSE.Framework.Configurators.IConfigurator import (
     IConfigurator,
     PredictionSettings,
@@ -25,13 +23,6 @@ from MDANSE.Framework.Configurators.IConfigurator import (
 from MDANSE.Framework.Configurators.IntegerConfigurator import IntegerConfigurator
 
 
-@Settings.parametrise(
-    memory_warning_limit=Option(
-        1024,
-        group="memory",
-        comment="Amount of RAM per process (MB) which will trigger a warning in the GUI.",
-    ),
-)
 @IConfigurator.register("MemoryConfigurator")
 class MemoryConfigurator(IntegerConfigurator):
     """Number of atoms processed at the same time.
@@ -43,6 +34,12 @@ class MemoryConfigurator(IntegerConfigurator):
     """
 
     _default = 256
+
+    memory_warning_limit = Setting(
+        1024,
+        group="memory",
+        comment="Predicted memory limit (in MB) on which a warning is raised.",
+    )
 
     choices = None
 
@@ -62,9 +59,6 @@ class MemoryConfigurator(IntegerConfigurator):
             ),
         ]
         self["memory_per_process"] = [1]
-
-    def find_group_size(self) -> int:
-        return 5
 
     def configure(self, value):
         """
