@@ -357,19 +357,18 @@ class PlotTransformWidget(QDialog):
         self.apply_ops()
         self._local_pc.clear()
 
-        self.orig_ds = self._plotting_context._datasets[ds_label]
+        pa = self._plotting_context._build_plotargs(ds_label)._replace(row=0)
+
+        self.orig_ds = pa.dataset
+
         # add_dataset creates deepcopy
         self._local_pc.add_dataset(
             self.orig_ds,
-            self._plotting_context.datasets()[ds_label],
+            pa,
         )
         self.current_ds = self._local_pc._datasets[ds_label]
 
         limit = self._local_pc.item(0, plotting_column_index["Use it?"]).text()
-        for col in ("Colour 1", "Colour 2"):
-            self._local_pc.item(0, plotting_column_index[col]).setText(
-                self._plotting_context.item(0, plotting_column_index[col]).text()
-            )
 
         self._ds_range.setText(limit)
 

@@ -17,4 +17,3 @@ from __future__ import annotations
 
 from .Basic import Abs, Exp, Ln, Normalise, Pow, Rescale, ScaleToRange, Shift, Truncate
 from .MultiData import GlobalNormalise
-from .Op import Op, PreApply

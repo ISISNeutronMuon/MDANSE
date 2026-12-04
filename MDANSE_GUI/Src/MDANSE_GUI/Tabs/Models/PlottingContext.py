@@ -33,7 +33,7 @@ from matplotlib.colors import to_hex as mpl_to_hex
 from matplotlib.colors import to_rgb
 from matplotlib.lines import lineStyles
 from matplotlib.markers import MarkerStyle
-from more_itertools import first, locate, nth, nth_product
+from more_itertools import first, locate, nth, nth_product, one
 from qtpy.QtCore import QModelIndex, Qt, Signal, Slot
 from qtpy.QtGui import QColor, QStandardItem, QStandardItemModel
 
@@ -1050,6 +1050,70 @@ class PlottingContext(QStandardItemModel):
         _, new_unit = self._unit_lookup.conversion_factor(unit)
         return new_unit
 
+    @property
+    def _data_names(self) -> Generator[str]:
+        yield from (
+            self.item(row, plotting_column_index["Dataset"]).data(
+                role=Qt.ItemDataRole.UserRole
+            )
+            for row in range(self.rowCount())
+        )
+
+    def _get_row(self, ds_idx: str, /) -> int:
+        """Get row from dataset name.
+
+        Parameters
+        ----------
+        ds_idx : str
+            Name of dataset to find.
+
+        Returns
+        -------
+        int
+            Row index.
+        """
+        return one(idx for idx, name in enumerate(self._data_names) if name == ds_idx)
+
+    def _get_rowdata(self, ds_idx: str | int, /) -> dict[str, QStandardItem]:
+        if isinstance(ds_idx, str):
+            ds_idx = self._get_row(ds_idx)
+
+        return {
+            key: dat
+            for key, ind in plotting_column_index.items()
+            if (dat := self.item(ds_idx, ind)) is not None
+        }
+
+    def _build_plotargs(
+        self, ds_idx: dict[str, QStandardItem] | str | int, /, row: int = -1
+    ) -> PlotArgs:
+
+        match ds_idx:
+            case str():
+                ds_idx = self._get_row(ds_idx)
+                row_data = self._get_rowdata(ds_idx)
+            case int():
+                row_data = self._get_rowdata(ds_idx)
+            case dict() if row >= 0:
+                row_data = ds_idx
+                ds_idx = row
+            case _:
+                raise TypeError("Cannot build plotargs.")
+
+        return PlotArgs(
+            dataset=self._datasets[
+                row_data["Dataset"].data(role=Qt.ItemDataRole.UserRole)
+            ],
+            colour_1=row_data["Colour 1"].text(),
+            colour_2=row_data["Colour 2"].text(),
+            colour_map=row_data["Colour map"].text(),
+            line_style=row_data["Line style"].text(),
+            marker=row_data["Marker"].text(),
+            row=ds_idx,
+            main_axis=row_data["Main axis"].text(),
+            legend_label=row_data["Legend label"].text(),
+        )
+
     def datasets(self) -> dict[str, PlotArgs]:
         """Collect GUI inputs and return data sets for plotting.
 
@@ -1059,15 +1123,11 @@ class PlottingContext(QStandardItemModel):
         result = {}
 
         for row in range(self.rowCount()):
-            row_data = {
-                key: dat
-                for key, ind in plotting_column_index.items()
-                if (dat := self.item(row, ind)) is not None
-            }
+            row_data = self._get_rowdata(row)
+            plot_args = self._build_plotargs(row_data, row)
 
-            key = self.index(row, plotting_column_index["Dataset"]).data(
-                role=Qt.ItemDataRole.UserRole,
-            )
+            key = row_data["Dataset"].data(role=Qt.ItemDataRole.UserRole)
+
             useit = row_data["Use it?"].checkState() is Qt.CheckState.Checked
             self._datasets[key]._use_scaling = (
                 row_data["Apply scaling?"].checkState() is Qt.CheckState.Checked
@@ -1082,17 +1142,7 @@ class PlottingContext(QStandardItemModel):
 
             self._datasets[key].set_data_limits(data_number_string, main_axis=main_axis)
             self._datasets[key].set_current_units(self._unit_lookup)
-            result[key] = PlotArgs(
-                dataset=self._datasets[key],
-                colour_1=row_data["Colour 1"].text(),
-                colour_2=row_data["Colour 2"].text(),
-                colour_map=row_data["Colour map"].text(),
-                line_style=row_data["Line style"].text(),
-                marker=row_data["Marker"].text(),
-                row=row,
-                main_axis=row_data["Main axis"].text(),
-                legend_label=row_data["Legend label"].text(),
-            )
+            result[key] = plot_args
 
         return result
 
