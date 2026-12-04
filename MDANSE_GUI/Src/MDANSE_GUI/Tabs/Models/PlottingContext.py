@@ -293,7 +293,8 @@ class SingleDataset:
         if data is None:
             self._data = None
             self._use_scaling = False
-            self._data_shape = next(iter(plot_axes.values())).shape
+            if plot_axes is not None:
+                self._data_shape = next(iter(plot_axes.values())).shape
             self._n_dim = 1
         elif uneven_array:
             self._data = data
@@ -312,6 +313,8 @@ class SingleDataset:
         self._data_unit = data_unit
 
         if plot_axes is None:
+            if self._data is None:
+                return
             for ax_number, npoints in enumerate(self._data.shape):
                 axis_key = f"index{ax_number}"
                 self._axes[axis_key] = np.arange(npoints)
@@ -462,6 +465,7 @@ class SingleDataset:
             "_axes_order",
             "_scaling_factor",
             "_data_unit",
+            "_data_shape",
             "_n_dim",
             "_filename",
         ]:
