@@ -251,10 +251,12 @@ class ReusableSelection:
 
         """
         value = json_handler(json)
-        attempts = 3
-        while (not hasattr(value, "items")) and attempts:
+        for _ in range(3):
+            if isinstance(value, dict):
+                break
             value = json_handler(value)
-            attempts -= 1
+        else:
+            raise TypeError("Value ({value}) is not a dict.")
         for k0, v0 in value.items():
             if not isinstance(v0, dict):
                 raise TypeError(f"Selection {v0} is not a dictionary.")
