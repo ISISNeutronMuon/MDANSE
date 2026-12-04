@@ -251,15 +251,16 @@ class ReusableSelection:
 
         """
         value = json_handler(json)
+        for _ in range(3):
+            if isinstance(value, dict):
+                break
+            value = json_handler(value)
+        else:
+            raise TypeError("Value ({value}) is not a dict.")
         for k0, v0 in value.items():
             if not isinstance(v0, dict):
                 raise TypeError(f"Selection {v0} is not a dictionary.")
             self.set_selection(number=k0, function_parameters=v0)
-
-    # Legacy interface
-    load_from_json = load
-    load_from_json_file = load
-    load_from_dict = load
 
     def save_to_json_file(self, filename: Path | str):
         """Output all the operations as a JSON string.
