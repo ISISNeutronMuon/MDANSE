@@ -104,8 +104,8 @@ class PlotSelectionTab(GeneralTab):
             "MDANSE analysis results (*.mda);;"
             "MDANSE trajectories (*.mdt);;"
             "HDF5 files (*.h5);;"
-            "HDF5 files(*.hdf);;"
-            "All files(*.*)",
+            "HDF5 files (*.hdf);;"
+            "All files (*)",
         )
         if fnames is None:
             return

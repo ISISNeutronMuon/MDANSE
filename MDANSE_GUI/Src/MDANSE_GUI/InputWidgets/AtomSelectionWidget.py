@@ -452,7 +452,7 @@ class SelectionHelper(QDialog):
             self,
             "Save current selection to a JSON file",
             str(self._trajectory_path),
-            "MDANSE selection files (*.json);;All files(*.*)",
+            "MDANSE selection files (*.json);;All files (*)",
         )
         if fname[0]:
             self.selection_model._selection.save_to_json_file(fname[0])
@@ -780,7 +780,7 @@ class AtomSelectionWidget(WidgetBase):
             self._base,
             "Load selection from a file (JSON or MDA)",
             str(self._trajectory_path),
-            "MDANSE selection files (*.mda *.json);;HDF5 files (*.h5);;HDF5 files(*.hdf);;All files(*.*)",
+            "MDANSE selection files (*.mda *.json);;HDF5 files (*.h5);;HDF5 files (*.hdf);;All files (*)",
         )[0]
         if not fname:
             return
