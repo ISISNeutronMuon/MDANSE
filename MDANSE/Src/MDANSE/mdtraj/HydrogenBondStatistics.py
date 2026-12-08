@@ -34,6 +34,17 @@ if TYPE_CHECKING:
     from MDANSE.MolecularDynamics.Trajectory import Trajectory
 
 
+def wn_composition_check(mdanse_traj: Trajectory, *args, **kwargs):
+    atomic_numbers = mdanse_traj.chemical_system.unique_atomic_numbers
+    if not {1}.intersection(atomic_numbers):
+        raise ValueError("Hydrogen is not present in the input trajectory.")
+    if not {7, 8}.intersection(atomic_numbers):
+        raise ValueError(
+            "The input trajectory does not contain oxygen or nitrogen. "
+            "MDTraj Wernet-Nilsson algorithm works only for nitrogen and oxygen donor atoms."
+        )
+
+
 def process_hydrogen_bonds(
     mdtraj_results,
     output_data: OutputData,
@@ -305,7 +316,10 @@ class HydrogenBondStatistics(MDTrajAnalysis):
     )
     settings["mdtraj_analysis"] = (
         "MDTrajAnalysisConfigurator",
-        {"mdtraj_function": wernet_nilsson_ext if mdtraj_available else None},
+        {
+            "mdtraj_function": wernet_nilsson_ext if mdtraj_available else None,
+            "mdtraj_prerun_function": wn_composition_check,
+        },
     )
     settings["output_files"] = ("OutputFilesConfigurator", {})
 
