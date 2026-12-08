@@ -15,30 +15,19 @@
 #
 from __future__ import annotations
 
-import copy
 from typing import TYPE_CHECKING
 
-from more_itertools import first, nth
-from qtpy.QtCore import QObject, Qt, Signal, Slot
+from qtpy.QtCore import Qt, Signal, Slot
 from qtpy.QtGui import QBrush, QStandardItem, QStandardItemModel
 from qtpy.QtWidgets import (
     QAbstractScrollArea,
-    QComboBox,
-    QDialog,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QSizePolicy,
-    QSpinBox,
     QTableView,
-    QTabWidget,
-    QVBoxLayout,
-    QWidget,
 )
 
 from MDANSE.Framework.Configurators.BooleanConfigurator import BOOL_MAPPING
-from MDANSE.Framework.QVectors.IQVectors import IQVectors
 from MDANSE.mdtraj.analysis import mdtraj_initial_params
 from MDANSE.MLogging import LOG
 from MDANSE_GUI.InputWidgets.WidgetBase import WidgetBase
