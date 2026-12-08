@@ -16,7 +16,7 @@
 from __future__ import annotations
 
 from qtpy.QtCore import Signal, Slot
-from qtpy.QtGui import QFont
+from qtpy.QtGui import QFont, QTextBlockFormat, QTextCharFormat, QTextCursor
 from qtpy.QtWidgets import QTextBrowser
 
 
@@ -51,7 +51,14 @@ class TextInfo(QTextBrowser):
 
     @Slot(str)
     def append_text(self, new_text: str):
-        self.append(new_text)
+        document = self.document()
+        cursor = QTextCursor(document)
+        cursor.movePosition(QTextCursor.End)
+        if not document.isEmpty():
+            cursor.insertBlock(QTextBlockFormat(), QTextCharFormat())
+        else:
+            cursor.setCharFormat(QTextCharFormat())
+        cursor.insertHtml(new_text)
 
     def filter(self, some_text: str, line_break="<br />"):
         new_text = ""
