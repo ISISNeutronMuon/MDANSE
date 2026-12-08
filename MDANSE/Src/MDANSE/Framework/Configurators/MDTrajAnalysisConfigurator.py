@@ -35,9 +35,11 @@ class MDTrajAnalysisConfigurator(IConfigurator):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         mdtraj_function = kwargs.get("mdtraj_function")
+        mdtraj_prerun_function = kwargs.get("mdtraj_prerun_function")
         args, kwargs = mdtraj_initial_params(mdtraj_function)
         args.remove("traj")
         self.mdtraj_function = mdtraj_function
+        self.mdtraj_prerun_function = mdtraj_prerun_function
         self.expected_args = args
         self.expected_kwargs = kwargs
 

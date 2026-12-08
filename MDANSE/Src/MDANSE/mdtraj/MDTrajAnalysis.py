@@ -15,6 +15,8 @@
 #
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from MDANSE.Framework.Jobs.IJob import IJob
 from MDANSE.mdtraj.trajectory import build_mdtraj_trajectory
 
@@ -93,8 +95,16 @@ class MDTrajAnalysis(IJob):
             self.configuration["frames"]["step"],
         )
         self.analysis_function = self.configuration["mdtraj_analysis"].mdtraj_function
+        self.prerun_function = self.configuration[
+            "mdtraj_analysis"
+        ].mdtraj_prerun_function
         self.analysis_args = self.configuration["mdtraj_analysis"]["args"]
         self.analysis_kwargs = self.configuration["mdtraj_analysis"]["kwargs"]
+
+        if isinstance(self.prerun_function, Callable):
+            self.prerun_function(
+                self.trajectory, *self.analysis_args, **self.analysis_kwargs
+            )
 
     def run_step(self, index):
         mdtraj_trajectory = build_mdtraj_trajectory(
