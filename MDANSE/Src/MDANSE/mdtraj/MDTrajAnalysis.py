@@ -19,7 +19,7 @@ from MDANSE.Framework.Jobs.IJob import IJob
 from MDANSE.mdtraj.trajectory import build_mdtraj_trajectory
 
 try:
-    import mdtraj
+    import mdtraj  # noqa: F401
 
     mdtraj_available = True
 except ImportError:

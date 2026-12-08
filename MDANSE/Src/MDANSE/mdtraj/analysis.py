@@ -15,21 +15,9 @@
 #
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Callable
 from inspect import getfullargspec
-from operator import itemgetter
-from typing import TYPE_CHECKING, Any
-
-import numpy as np
-
-from MDANSE.Framework.AtomGrouping.grouping import pair_labels
-
-if TYPE_CHECKING:
-    import numpy.typing as npt
-
-    from MDANSE.Framework.OutputVariables.IOutputVariable import OutputData
-    from MDANSE.MolecularDynamics.Trajectory import Trajectory
+from typing import Any
 
 
 def mdtraj_initial_params(
