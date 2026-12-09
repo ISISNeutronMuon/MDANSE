@@ -226,7 +226,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         m[:, 3, 2] = m[:, 2, 3]
 
         # G. R. Keller (1991) Eq. 26
-        e_vals, e_vecs = np.linalg.eigh(m)
+        _e_vals, e_vecs = np.linalg.eigh(m)
         quat_inc = e_vecs[:, :, 0].copy()
 
         quat = np.zeros((self.frames_number, 4))
