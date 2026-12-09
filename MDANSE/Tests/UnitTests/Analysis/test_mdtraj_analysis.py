@@ -6,7 +6,7 @@ from test_helpers.compare_hdf5 import compare_hdf5
 from test_helpers.paths import CONV_DIR, RESULTS_DIR
 
 
-short_traj = CONV_DIR / "named_molecules.mdt"
+short_traj = CONV_DIR / "mini_TIP4P_water.mdt"
 
 
 ################################################################
