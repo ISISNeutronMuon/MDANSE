@@ -28,6 +28,21 @@ from MDANSE.Mathematics.Arithmetic import assign_weights, get_weights, weighted_
 from MDANSE.MolecularDynamics.TrajectoryUtils import group_atom_indices
 
 
+def calculate_correlation_function(series, n_configs, n_frames):
+    u_x = series[..., 0]
+    u_y = series[..., 1]
+    u_z = series[..., 2]
+
+    cfs = []
+    for u_i, u_j in it.combinations_with_replacement([u_x, u_y, u_z], 2):
+        fast_len = fft.next_fast_len(len(u_i))
+        v = fft.fft(u_i, n=fast_len, axis=0)
+        w = fft.fft(u_j[:n_configs], n=fast_len, axis=0)
+        single_corr = fft.ifft(v * w.conj(), axis=0)[:n_frames] / n_configs
+        cfs.append(single_corr.real)
+    return cfs
+
+
 class CartesianCorrelationFunction(IJob):
     enabled = False
     visible = False
@@ -158,19 +173,9 @@ class CartesianCorrelationFunction(IJob):
 
     def run_step(self, index):
         series = self.get_series(index)
-
-        u_x = series[:, :, 0]
-        u_y = series[:, :, 1]
-        u_z = series[:, :, 2]
-
-        n_configs = self.configuration["frames"]["n_configs"]
-        cfs = []
-        for u_i, u_j in it.combinations_with_replacement([u_x, u_y, u_z], 2):
-            fast_len = fft.next_fast_len(len(u_i))
-            v = fft.fft(u_i, n=fast_len, axis=0)
-            w = fft.fft(u_j[:n_configs], n=fast_len, axis=0)
-            single_corr = fft.ifft(v * w.conj(), axis=0)[: self.n_frames] / n_configs
-            cfs.append(single_corr.real)
+        cfs = calculate_correlation_function(
+            series, self.configuration["frames"]["n_configs"], self.n_frames
+        )
         return index, cfs
 
     def combine(self, step_index, cfs):
