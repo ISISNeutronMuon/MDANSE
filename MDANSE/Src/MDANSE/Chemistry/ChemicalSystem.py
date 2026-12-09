@@ -126,6 +126,7 @@ class ChemicalSystem:
         self._rdkit_dummy_atms = set()
 
         self._unique_elements = set()
+        self.unique_atomic_numbers = set()
 
     def __str__(self):
         return (
@@ -170,6 +171,7 @@ class ChemicalSystem:
         self._atom_types = [str(x) for x in element_list]
         self._total_number_of_atoms = len(self._atom_indices)
         self._unique_elements.update(set(element_list))
+        self.unique_atomic_numbers.update(set(atm_nums.values()))
         if name_list is not None:
             self._atom_names = [str(x) for x in name_list]
 
