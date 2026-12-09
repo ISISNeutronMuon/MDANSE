@@ -15,9 +15,7 @@
 #
 from __future__ import annotations
 
-from collections import Counter
 from contextlib import suppress
-from operator import itemgetter
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -35,6 +33,26 @@ if TYPE_CHECKING:
 
 
 def wn_composition_check(mdanse_traj: Trajectory, *args, **kwargs):
+    """Test the input trajectory before detecting hydrogen bonds.
+
+    This function returns no value, but should raise a ValueError
+    if the input trajectory does not contain hydrogen, or if it
+    contains hydrogen but no oxygen or nitrogen. The current implementation
+    of the Wernet-Nilsson algorithm in MDTraj only detects hydrogen bonds
+    with oxygen or nitrogen as the donor atom.
+
+    Parameters
+    ----------
+    mdanse_traj : Trajectory
+        Instance of the input MDANSE trajectory.
+
+    Raises
+    ------
+    ValueError
+        If the trajectory does not contain hydrogen.
+    ValueError
+        If the trajectory contains hydrogen but no oxygen or nitrogen.
+    """
     atomic_numbers = mdanse_traj.chemical_system.unique_atomic_numbers
     if not {1}.intersection(atomic_numbers):
         raise ValueError("Hydrogen is not present in the input trajectory.")
@@ -69,7 +87,6 @@ def process_hydrogen_bonds(
         Frame selection given as (start, stop, step values).
     """
     hbonds_all, dists, angs = mdtraj_results
-
     time_axis = mdanse_trajectory.time()[
         frame_selection[0] : frame_selection[1] : frame_selection[2]
     ]
@@ -88,17 +105,38 @@ def process_hydrogen_bonds(
         main_result=True,
         units="counts",
     )
-    valid_elements = mdanse_trajectory.non_dummy_elements - {"H", "H1", "H2", "H3"}
-    valid_indices = {
-        index
-        for index in mdanse_trajectory.atom_indices
-        if mdanse_trajectory.atom_types[index] in valid_elements
+    d_bin_limits = np.arange(0.2, 0.3601, 0.0025)
+    a_bin_limits = np.arange(0.0, 45, 3) * np.pi / 180.0
+    output_data.add(
+        "hbond/axes/length",
+        "LineOutputVariable",
+        d_bin_limits[:-1] + 0.00125,
+        units="nm",
+    )
+    output_data.add(
+        "hbond/axes/angle",
+        "LineOutputVariable",
+        a_bin_limits[:-1] + 1.5 * np.pi / 180.0,
+        units="rad",
+    )
+    all_plabels = pair_labels(mdanse_trajectory, all_pairs=True)
+    type_to_atomic_number = {
+        label1: mdanse_trajectory.get_atom_property(
+            label1.split("/")[-1], "atomic_number"
+        )
+        for _, (label1, _) in all_plabels
     }
-    plabels = pair_labels(mdanse_trajectory)
-    for _, labels in plabels:
-        label1, label2 = sorted(labels)
+    atom_names = [
+        mdanse_trajectory.atom_names[ind] for ind in mdanse_trajectory.atom_indices
+    ]
+    plabels = [
+        (pair_label, (label1, label2))
+        for pair_label, (label1, label2) in all_plabels
+        if type_to_atomic_number[label1] in {7, 8}
+    ]
+    for dataset_label, _ in plabels:
         output_data.add(
-            f"hbond/count/{label1}-{label2}",
+            f"hbond/count/{dataset_label}",
             "LineOutputVariable",
             np.zeros_like(time_axis),
             axis="hbond/axes/time",
@@ -106,87 +144,77 @@ def process_hydrogen_bonds(
             main_result=True,
             partial_result=True,
         )
-    if len(hbonds_all):
-        for frame_index, hbonds in enumerate(hbonds_all):
-            valid_hbonds = [
-                [ind1, ind2]
-                for ind1, _, ind2 in hbonds
-                if ind1 in valid_indices and ind2 in valid_indices
-            ]
-            all_indices = np.array(valid_hbonds).flatten()
-            if len(all_indices):
-                element_hbonds = np.array(
-                    itemgetter(*all_indices)(mdanse_trajectory.atom_names)
-                ).reshape((len(valid_hbonds), 2))
-                type_pairs = np.sort(element_hbonds, axis=1)
-                output_data["hbond/count/total"][frame_index] = len(type_pairs)
-                pair_counter = Counter(tuple(line) for line in type_pairs)
-                for (label1, label2), counts in pair_counter.items():
-                    output_data[f"hbond/count/{label1}-{label2}"][frame_index] = counts
-    else:
-        return
-
-    if len(dists) and np.any(len(dist_line) for dist_line in dists):
-        d_bin_limits = np.arange(0.2, 0.3601, 0.0025)
         output_data.add(
-            "hbond/axes/length",
-            "LineOutputVariable",
-            d_bin_limits[:-1] + 0.00125,
-            units="nm",
-        )
-        output_data.add(
-            "hbond/length/total",
+            f"hbond/length/{dataset_label}",
             "SurfaceOutputVariable",
             (len(time_axis), len(d_bin_limits) - 1),
             axis="hbond/axes/time|hbond/axes/length",
             units="counts",
-            main_result=True,
-            partial_result=True,
-        )
-        for frame_ind, dist_row in enumerate(dists):
-            output_data["hbond/length/total"][frame_ind, :] = np.histogram(
-                dist_row, d_bin_limits
-            )[0]
-    else:
-        return
-
-    if len(angs) and np.any(len(angs_line) for angs_line in angs):
-        a_bin_limits = np.arange(0.0, 45, 3) * np.pi / 180.0
-        output_data.add(
-            "hbond/axes/angle",
-            "LineOutputVariable",
-            a_bin_limits[:-1] + 1.5 * np.pi / 180.0,
-            units="rad",
         )
         output_data.add(
-            "hbond/angle/total",
+            f"hbond/angle/{dataset_label}",
             "SurfaceOutputVariable",
             (len(time_axis), len(a_bin_limits) - 1),
             axis="hbond/axes/time|hbond/axes/angle",
             units="counts",
-            main_result=True,
-            partial_result=True,
         )
-        for frame_ind, angs_row in enumerate(angs):
-            output_data["hbond/angle/total"][frame_ind, :] = np.histogram(
-                angs_row, a_bin_limits
-            )[0]
-    else:
-        return
-
+        output_data.add(
+            f"hbond/length_angle/{dataset_label}",
+            "SurfaceOutputVariable",
+            (len(d_bin_limits) - 1, len(a_bin_limits) - 1),
+            axis="hbond/axes/length|hbond/axes/angle",
+            units="counts",
+        )
+    output_data.add(
+        "hbond/length/total",
+        "SurfaceOutputVariable",
+        (len(time_axis), len(d_bin_limits) - 1),
+        axis="hbond/axes/time|hbond/axes/length",
+        units="counts",
+    )
+    output_data.add(
+        "hbond/angle/total",
+        "SurfaceOutputVariable",
+        (len(time_axis), len(a_bin_limits) - 1),
+        axis="hbond/axes/time|hbond/axes/angle",
+        units="counts",
+    )
     output_data.add(
         "hbond/length_angle/total",
         "SurfaceOutputVariable",
         (len(d_bin_limits) - 1, len(a_bin_limits) - 1),
         axis="hbond/axes/length|hbond/axes/angle",
         units="counts",
-        main_result=True,
-        partial_result=True,
     )
-    histo, _, _ = np.histogram2d(
-        np.concatenate(dists), np.concatenate(angs), bins=(d_bin_limits, a_bin_limits)
-    )
-    output_data["hbond/length_angle/total"][:] = histo
+    if len(hbonds_all):
+        for frame_index, hbonds in enumerate(hbonds_all):
+            if not len(hbonds):
+                continue
+            label_array = np.array(
+                [(atom_names[ind1], atom_names[ind3]) for ind1, _, ind3 in hbonds]
+            )
+            for dataset_label, (atm1, atm2) in plabels:
+                mask = np.logical_and(
+                    label_array[:, 0] == atm1, label_array[:, 1] == atm2
+                )
+                bond_count = np.sum(mask)
+                output_data[f"hbond/count/{dataset_label}"][frame_index] = bond_count
+                output_data["hbond/count/total"][frame_index] += bond_count
+                lengths = np.histogram(dists[frame_index][mask], d_bin_limits)[0]
+                output_data[f"hbond/length/{dataset_label}"][frame_index, :] = lengths
+                output_data["hbond/length/total"][frame_index, :] += lengths
+                angles = np.histogram(angs[frame_index][mask], a_bin_limits)[0]
+                output_data[f"hbond/angle/{dataset_label}"][frame_index, :] = angles
+                output_data["hbond/angle/total"][frame_index, :] += angles
+                dist_ang_histogram, _, _ = np.histogram2d(
+                    dists[frame_index][mask],
+                    angs[frame_index][mask],
+                    bins=(d_bin_limits, a_bin_limits),
+                )
+                output_data["hbond/length_angle/total"][:] += dist_ang_histogram
+                output_data[f"hbond/length_angle/{dataset_label}"][:] += (
+                    dist_ang_histogram
+                )
 
 
 def wernet_nilsson_ext(traj, exclude_water=True, periodic=True, sidechain_only=False):
