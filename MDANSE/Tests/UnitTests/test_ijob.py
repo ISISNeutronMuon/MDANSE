@@ -28,6 +28,7 @@ ALL_JOBS = [
     "RootMeanSquareFluctuation",
     "RotationAutocorrelation",
     "ReorientationalTimeCorrelationFunction",
+    "RigidBodyVelocityCorrelationFunction",
     "ScatteringLengthDensityProfile",
     "SolventAccessibleSurface",
     "StructureFactorFromScatteringFunction",
