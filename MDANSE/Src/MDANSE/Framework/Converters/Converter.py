@@ -26,6 +26,10 @@ from MDANSE.Framework.Jobs.IJob import IJob
 from MDANSE.IO.IOUtils import UCDict
 from MDANSE.MLogging import LOG
 
+BOND_DSET = "/composition/bonds"
+CLUSTER_GROUP = "/composition/clusters"
+LABEL_GROUP = "/composition/labels"
+
 TRAJ_UNITS = {
     "unit_cell": "nm",
     "charge": "e",
@@ -43,6 +47,15 @@ TRAJ_AXES = {
     "configuration/gradients": "time|composition/atom_indices|index",
     "time": "index",
     "composition/atom_indices": "index",
+}
+
+TEXT_DATASETS = {
+    "/atom_database/property_labels",
+    "/atom_database/property_types",
+    "/atom_database/property_units",
+    "/composition/atom_names",
+    "/composition/atom_labels",
+    "/composition/atom_types",
 }
 
 
@@ -78,6 +91,27 @@ class Converter(IJob, RegisterFactory["Converter"], ABC):
                 output_file[dset_name].attrs["units"] = dset_unit
                 output_file[dset_name].attrs["axis"] = TRAJ_AXES[dset_name]
                 output_file[dset_name].attrs["name"] = dset_name
+
+        if label_group := output_file.get(LABEL_GROUP):
+            for dname, dset in label_group.items():
+                dset.attrs["units"] = "index"
+                dset.attrs["axis"] = "index"
+                dset.attrs["name"] = dname
+
+        if cluster_group := output_file.get(CLUSTER_GROUP):
+            for dname, dset in cluster_group.items():
+                dset.attrs["units"] = "index"
+                dset.attrs["axis"] = "index|index"
+                dset.attrs["name"] = dname
+
+        if bonds_dataset := output_file.get(BOND_DSET):
+            bonds_dataset.attrs["units"] = "index"
+            bonds_dataset.attrs["axis"] = "index|index"
+            bonds_dataset.attrs["name"] = "bonds"
+
+        for text_dataset in TEXT_DATASETS:
+            if dset := output_file.get(text_dataset):
+                dset.attrs["tags"] = "text"
 
         if "charge" in output_file and output_file["charge"].ndim == 2:
             output_file[dset_name].attrs["axis"] = TRAJ_AXES[dset_name] + "|time"

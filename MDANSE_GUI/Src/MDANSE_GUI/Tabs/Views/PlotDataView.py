@@ -494,6 +494,7 @@ class PlotDataView(QTreeView):
     item_details = Signal(object)
     error = Signal(str)
     fast_plotting_data = Signal(object)
+    fast_plotting_text = Signal(object)
     free_name = Signal(str)
     fast_plotting_vectors = Signal(object)
     vector_shell_plotting = Signal(object)
@@ -715,7 +716,8 @@ class PlotDataView(QTreeView):
             if True, only plot datasets with the 'main' tag
 
         """
-        model = PlottingContext()
+        plot_sets = []
+        text_sets = []
         file = mda_data_structure._file
         for data_node in data_nodes:
             if not data_node.child_path:
@@ -734,8 +736,20 @@ class PlotDataView(QTreeView):
                 )
             else:
                 dataset = SingleDataset(data_node.child_path, file)
-            model.add_dataset(dataset)
-        self.fast_plotting_data.emit(model)
+            if dataset.prefer_text:
+                text_sets.append(dataset)
+            else:
+                plot_sets.append(dataset)
+        if plot_sets:
+            model = PlottingContext()
+            for dataset in plot_sets:
+                model.add_dataset(dataset)
+            self.fast_plotting_data.emit(model)
+        if text_sets:
+            model = PlottingContext()
+            for dataset in text_sets:
+                model.add_dataset(dataset)
+            self.fast_plotting_text.emit(model)
 
     @Slot(QModelIndex)
     def item_picked(self, index: QModelIndex):

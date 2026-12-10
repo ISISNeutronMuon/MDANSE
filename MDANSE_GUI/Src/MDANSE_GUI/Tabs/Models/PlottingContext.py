@@ -36,7 +36,14 @@ from qtpy.QtCore import QModelIndex, Qt, Signal, Slot
 from qtpy.QtGui import QColor, QStandardItem, QStandardItemModel
 
 from MDANSE.Core.Settings import Setting
-from MDANSE.Framework.Converters.Converter import TRAJ_AXES, TRAJ_UNITS
+from MDANSE.Framework.Converters.Converter import (
+    BOND_DSET,
+    CLUSTER_GROUP,
+    LABEL_GROUP,
+    TEXT_DATASETS,
+    TRAJ_AXES,
+    TRAJ_UNITS,
+)
 from MDANSE.IO.IOUtils import summarise_array
 from MDANSE.MLogging import LOG
 from MDANSE.util_types import FloatArray, IntArray
@@ -117,6 +124,10 @@ def guess_axis(dset_name: str, source_object: h5py.File) -> str:
         Plotting axis tag composed of names separated by '|' characters.
     """
     new_tags = []
+    if dset_name.startswith(LABEL_GROUP) or dset_name in TEXT_DATASETS:
+        return "index"
+    if dset_name.startswith(CLUSTER_GROUP) or dset_name == BOND_DSET:
+        return "index|index"
     target_shape = source_object[dset_name].shape
     time_steps = len(source_object["time"]) if "time" in source_object else -1
     atom_count = (
@@ -170,6 +181,7 @@ class SingleDataset:
 
         self._data_limits = None
         self._imaginary_data = None
+        self.prefer_text = False
         self._valid = True
         self._scaling_factor = 1.0
         self._main_axis = None
@@ -243,6 +255,13 @@ class SingleDataset:
             self._axes_tag = guess_axis(self._name, source)
 
         self.create_axes_tags(self._axes_tag, source)
+        if (
+            "text" in source[self._name].attrs.get("tags", "").split(",")
+            or self._name in TEXT_DATASETS
+            or self._name.startswith("/atom_database")
+        ):
+            self.prefer_text = True
+            self._scaling_factor = 1
 
     @configure.register
     def _(
@@ -1107,7 +1126,7 @@ class PlottingContext(QStandardItemModel):
                 new_dataset._linestyle,
                 new_dataset._marker or "None",
                 format(new_dataset._scaling_factor, SCALE_FACTOR_FORMAT)
-                if isinstance(new_dataset._scaling_factor, float)
+                if isinstance(new_dataset._scaling_factor, (float, int))
                 else summarise_array(
                     new_dataset._scaling_factor, show=1, arr_fmt=SCALE_FACTOR_FORMAT
                 ),
