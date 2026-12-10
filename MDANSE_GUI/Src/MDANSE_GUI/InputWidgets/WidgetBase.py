@@ -16,7 +16,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import Generic, Literal, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 from more_itertools import first_true
 from qtpy.QtCore import QObject, Signal, Slot
@@ -245,4 +245,11 @@ class WidgetBase(QObject, Generic[Config]):
                 ]
             ),
             default=default,
+        )
+
+    def set_value_manually(self, new_input: Any):
+        LOG.warning(
+            "Widget %s does not know how to accept input %s",
+            type(self).__name__,
+            new_input,
         )
