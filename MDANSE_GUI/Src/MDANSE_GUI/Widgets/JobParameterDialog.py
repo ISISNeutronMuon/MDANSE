@@ -16,24 +16,18 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from qtpy.QtCore import QObject, Qt, Signal, Slot
 from qtpy.QtWidgets import (
-    QApplication,
     QCheckBox,
-    QComboBox,
     QDialog,
     QGridLayout,
-    QHBoxLayout,
     QLabel,
-    QLineEdit,
     QPushButton,
     QTextBrowser,
-    QVBoxLayout,
     QWidget,
 )
 
 if TYPE_CHECKING:
-    from MDANSE.Framework.Jobs.IJob import IJob
+    pass
 
 
 def create_matching_line(
@@ -134,8 +128,8 @@ class JobParameterDialog(QDialog):
     def get_results(self) -> dict[str, Any]:
         if not self.is_accepted:
             return {}
-        result = {}
-        for key, checkbox, new_value in self.match_lines:
-            if checkbox.isChecked():
-                result[key] = new_value
-        return result
+        return {
+            key: new_value
+            for key, checkbox, new_value in self.match_lines
+            if checkbox.isChecked()
+        }
