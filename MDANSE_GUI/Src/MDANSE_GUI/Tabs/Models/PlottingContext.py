@@ -80,6 +80,7 @@ class PlotArgs(NamedTuple):
     row: int
     main_axis: str
     legend_label: str
+    contains_text: bool
 
 
 def get_mpl_markers():
@@ -1085,6 +1086,7 @@ class PlottingContext(QStandardItemModel):
                 row=row,
                 main_axis=row_data["Main axis"].text(),
                 legend_label=row_data["Legend label"].text(),
+                contains_text=self._datasets[key].prefer_text,
             )
 
         return result
