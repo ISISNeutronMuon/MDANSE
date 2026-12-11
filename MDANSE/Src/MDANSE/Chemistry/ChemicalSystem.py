@@ -301,7 +301,11 @@ class ChemicalSystem:
 
         # determine ring info for the rdkit_mol so the SMART pattern like
         # [cR1] can be used
-        Chem.GetSymmSSSR(self.rdkit_mol)
+        Chem.GetSymmSSSR(
+            self.rdkit_mol,
+            algorithm=Chem.SymmetrizeSSSRAlgorithm.LEGACY,
+            recalcSSSR=False,
+        )
 
     def add_labels(self, label_dict: dict[str, list[int]]):
         for key, item in label_dict.items():

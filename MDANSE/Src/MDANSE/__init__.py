@@ -32,6 +32,7 @@ os.environ.update(
         "MKL_NUM_THREADS": "1",
         "VECLIB_MAXIMUM_THREADS": "1",
         "NUMEXPR_NUM_THREADS": "1",
+        "RDK_USE_LEGACY_RING_FINDING": "1",
     }
 )
 
