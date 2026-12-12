@@ -26,6 +26,38 @@ from MDANSE.Framework.Jobs.IJob import IJob
 from MDANSE.IO.IOUtils import UCDict
 from MDANSE.MLogging import LOG
 
+BOND_DSET = "/composition/bonds"
+CLUSTER_GROUP = "/composition/clusters"
+LABEL_GROUP = "/composition/labels"
+
+TRAJ_UNITS = {
+    "unit_cell": "nm",
+    "charge": "e",
+    "configuration/coordinates": "nm",
+    "configuration/velocities": "nm/ps",
+    "configuration/gradients": "amu*nm/ps",
+    "time": "ps",
+    "composition/atom_indices": "N/A",
+}
+TRAJ_AXES = {
+    "unit_cell": "time|index|index",
+    "charge": "composition/atom_indices",
+    "configuration/coordinates": "time|composition/atom_indices|index",
+    "configuration/velocities": "time|composition/atom_indices|index",
+    "configuration/gradients": "time|composition/atom_indices|index",
+    "time": "index",
+    "composition/atom_indices": "index",
+}
+
+TEXT_DATASETS = {
+    "/atom_database/property_labels",
+    "/atom_database/property_types",
+    "/atom_database/property_units",
+    "/composition/atom_names",
+    "/composition/atom_labels",
+    "/composition/atom_types",
+}
+
 
 class Converter(IJob, RegisterFactory["Converter"], ABC):
     """Outputs a trajectory in the MDT format."""
@@ -54,32 +86,36 @@ class Converter(IJob, RegisterFactory["Converter"], ABC):
 
         write_metadata(self, output_file)
 
-        try:
-            if "time" in output_file:
-                output_file["time"].attrs["units"] = "ps"
-                output_file["time"].attrs["axis"] = "time"
-                output_file["time"].attrs["name"] = "time"
+        for dset_name, dset_unit in TRAJ_UNITS.items():
+            if dset_name in output_file:
+                output_file[dset_name].attrs["units"] = dset_unit
+                output_file[dset_name].attrs["axis"] = TRAJ_AXES[dset_name]
+                output_file[dset_name].attrs["name"] = dset_name
 
-            if "box_size" in output_file:
-                output_file["box_size"].attrs["units"] = "nm"
-                output_file["box_size"].attrs["axis"] = "time"
-                output_file["box_size"].attrs["name"] = "box_size"
+        if label_group := output_file.get(LABEL_GROUP):
+            for dname, dset in label_group.items():
+                dset.attrs["units"] = "index"
+                dset.attrs["axis"] = "index"
+                dset.attrs["name"] = dname
 
-            if "configuration" in output_file:
-                output_file["configuration"].attrs["units"] = "nm"
-                output_file["configuration"].attrs["axis"] = "time"
-                output_file["configuration"].attrs["name"] = "configuration"
+        if cluster_group := output_file.get(CLUSTER_GROUP):
+            for dname, dset in cluster_group.items():
+                dset.attrs["units"] = "index"
+                dset.attrs["axis"] = "index|index"
+                dset.attrs["name"] = dname
 
-            if "velocities" in output_file:
-                output_file["velocities"].attrs["units"] = "nm/ps"
-                output_file["velocities"].attrs["axis"] = "time"
-                output_file["velocities"].attrs["name"] = "velocities"
+        if bonds_dataset := output_file.get(BOND_DSET):
+            bonds_dataset.attrs["units"] = "index"
+            bonds_dataset.attrs["axis"] = "index|index"
+            bonds_dataset.attrs["name"] = "bonds"
 
-            if "gradients" in output_file:
-                output_file["gradients"].attrs["units"] = "amu*nm/ps"
-                output_file["gradients"].attrs["axis"] = "time"
-                output_file["gradients"].attrs["name"] = "gradients"
-        finally:
-            output_file.close()
+        for text_dataset in TEXT_DATASETS:
+            if dset := output_file.get(text_dataset):
+                dset.attrs["tags"] = "text"
+
+        if "charge" in output_file and output_file["charge"].ndim == 2:
+            output_file[dset_name].attrs["axis"] = TRAJ_AXES[dset_name] + "|time"
+
+        output_file.close()
 
         super().finalize()

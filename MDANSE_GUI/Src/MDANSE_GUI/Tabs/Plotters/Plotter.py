@@ -140,6 +140,7 @@ class Plotter(RegisterFactory["Plotter"]):
         self._normalisation_values = copy.copy(NORMALISATION_DEFAULTS)
         self._normalisation_errors = []
         self._n_curves = 0
+        self._text_data_mask = []
 
     def request_slider_values(self):
         """Manually read values from sliders, if they are present."""

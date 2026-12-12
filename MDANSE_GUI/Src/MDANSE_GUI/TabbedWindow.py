@@ -763,8 +763,13 @@ class MDANSEMainWindow(QMainWindow):
         self._job_holder.results_for_loading.connect(plot_tab.load_results)
         self._job_holder.results_for_loading.connect(plot_tab.tab_notification)
         plot_tab._view.fast_plotting_data.connect(self.accept_external_data)
+        plot_tab._view.fast_plotting_text.connect(self.accept_external_text)
         plot_tab._view.fast_plotting_vectors.connect(self.accept_and_plot_vectors)
         plot_tab._view.vector_shell_plotting.connect(self.accept_and_plot_vector_shell)
+
+    def accept_external_text(self, model):
+        self._tabs["Plot Creator"]._visualiser.new_text()
+        self._tabs["Plot Holder"].accept_external_data(model)
 
     def accept_external_data(self, model):
         self._tabs["Plot Creator"]._visualiser.new_plot()

@@ -82,6 +82,8 @@ class Single(Plotter):
         saved_xmin, saved_xmax, saved_ymin, saved_ymax = self._backup_limits
 
         for num, curve in enumerate(self._active_curves):
+            if self._text_data_mask[num]:
+                continue
             xdata, ydata = self._backup_curves[num]
             xdata, ydata = self.normalise_curve(xdata, ydata)
             new_xdata = xdata + num * self.length_max * new_value[1]
@@ -174,6 +176,8 @@ class Single(Plotter):
         )
         self._n_curves = min(self._n_curves, self._curve_limit_per_plot)
 
+        self._text_data_mask = []
+
         if not self._n_curves:
             self.plot_blank()
             return
@@ -191,19 +195,26 @@ class Single(Plotter):
 
         gs = self._figure.add_gridspec(1, 1)
         axes = self._figure.add_subplot(gs[0])
-        self._axes = [axes]
+        if any(
+            databundle.contains_text
+            for databundle in plotting_context.datasets().values()
+        ):
+            self._axes = [axes, axes.twinx()]
+        else:
+            self._axes = [axes]
 
         for databundle, label, curve in islice(
             flatten(plotting_context.curves(self._curve_limit_per_dataset)),
             self._curve_limit_per_plot,
         ):
             self._plot_single(
-                axes,
+                self._axes[0] if not databundle.contains_text else self._axes[1],
                 curve,
                 databundle,
                 label=f"{databundle.legend_label} {label}",
                 colour=next(colours[databundle.row]),
             )
+            self._text_data_mask.append(databundle.contains_text)
 
         if update_only:
             try:
@@ -223,7 +234,16 @@ class Single(Plotter):
             self._backup_limits = [*axes.get_xlim(), *axes.get_ylim()]
 
         axes.set_xlabel(", ".join(np.unique(x_axis_labels)))
-        axes.legend()
+
+        lines, labels = axes.get_legend_handles_labels()
+        for axes_inst in self._axes[1:]:
+            extra_lines, extra_labels = axes_inst.get_legend_handles_labels()
+            lines += extra_lines
+            labels += extra_labels
+            axes_inst.legend([], [])
+            ylim0, ylim1 = axes_inst.get_ylim()
+            axes_inst.set_ylim((ylim0, 2 * ylim1))
+        axes.legend(lines, labels, loc=0)
 
         self.toggle_legend(plotting_context.use_legend)
         self.toggle_grid(plotting_context.use_grid)
@@ -270,8 +290,13 @@ class Single(Plotter):
                 with contextlib.suppress(Exception):
                     line.set_marker(int(databundle.marker))
 
-            self.height_max = np.nanmax([self.height_max, np.nanmax(line.get_ydata())])
-            self.length_max = np.nanmax([self.length_max, np.nanmax(line.get_xdata())])
+            if not databundle.contains_text:
+                self.height_max = np.nanmax(
+                    [self.height_max, np.nanmax(line.get_ydata())]
+                )
+                self.length_max = np.nanmax(
+                    [self.length_max, np.nanmax(line.get_xdata())]
+                )
 
         self._active_curves.extend(lines)
         self._backup_curves.extend(

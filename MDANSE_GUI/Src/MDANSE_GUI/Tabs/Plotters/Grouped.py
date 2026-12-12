@@ -71,6 +71,8 @@ class Grouped(Plotter):
         backup = iter(self._backup_curves)
         for ind, axes in enumerate(self._axes):
             saved_xmin, saved_xmax, saved_ymin, saved_ymax = self._backup_limits[ind]
+            if self._text_data_mask[ind]:
+                continue
 
             for num, curve in enumerate(axes.get_lines()):
                 xdata, ydata = next(backup)
@@ -213,6 +215,9 @@ class Grouped(Plotter):
 
         self._n_curves = sum(ilen(curves) for curves in plotting_context.curves())
         nplots = min(len(plotting_context.datasets()), self._plot_limit)
+        self._text_data_mask = [
+            ds.dataset.prefer_text for ds in plotting_context.datasets().values()
+        ]
         grid_size = self.grid_size(nplots)
         gs = self._figure.add_gridspec(*grid_size)
         limits = [(0.0, 0.0, 0.0, 0.0) for _ in range(nplots)]
@@ -311,8 +316,13 @@ class Grouped(Plotter):
                 with contextlib.suppress(Exception):
                     line.set_marker(int(databundle.marker))
 
-            self.height_max = np.nanmax([self.height_max, np.nanmax(line.get_ydata())])
-            self.length_max = np.nanmax([self.length_max, np.nanmax(line.get_xdata())])
+            if not databundle.contains_text:
+                self.height_max = np.nanmax(
+                    [self.height_max, np.nanmax(line.get_ydata())]
+                )
+                self.length_max = np.nanmax(
+                    [self.length_max, np.nanmax(line.get_xdata())]
+                )
 
         self._active_curves.extend(lines)
         self._backup_curves.extend(

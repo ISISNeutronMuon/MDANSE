@@ -36,6 +36,14 @@ from qtpy.QtCore import QModelIndex, Qt, Signal, Slot
 from qtpy.QtGui import QColor, QStandardItem, QStandardItemModel
 
 from MDANSE.Core.Settings import Setting
+from MDANSE.Framework.Converters.Converter import (
+    BOND_DSET,
+    CLUSTER_GROUP,
+    LABEL_GROUP,
+    TEXT_DATASETS,
+    TRAJ_AXES,
+    TRAJ_UNITS,
+)
 from MDANSE.IO.IOUtils import summarise_array
 from MDANSE.MLogging import LOG
 from MDANSE.util_types import FloatArray, IntArray
@@ -50,6 +58,16 @@ NUMBERS_FOR_RANGE = 2
 SCALE_FACTOR_FORMAT = "3.3f"
 
 
+BACKUP_TRAJECTORY_UNITS = {
+    "charge": "e",
+    "time": "ps",
+    "unit_cell": "nm",
+    "coordinates": "nm",
+    "velocities": "nm/ps",
+    "forces": "Da nm / ps2",
+}
+
+
 class PlotArgs(NamedTuple):
     """Arguments for plotting data."""
 
@@ -62,6 +80,7 @@ class PlotArgs(NamedTuple):
     row: int
     main_axis: str
     legend_label: str
+    contains_text: bool
 
 
 def get_mpl_markers():
@@ -83,6 +102,48 @@ def get_mpl_colours():
     cycler = rcParams["axes.prop_cycle"]
     colours = cycler.by_key()["color"]
     return [mpl_to_hex(col) for col in colours]
+
+
+def guess_axis(dset_name: str, source_object: h5py.File) -> str:
+    """Find the likely plot axes for the dataset based on its dimensions.
+
+    This is meant to enable plotting of trajectories created with
+    MDANSE 2.0.0-2.0.3, before trajectory datasets had been given
+    valid plotting tags. It is not guaranteed to be accurate, but
+    will enable plotting in most cases.
+
+    Parameters
+    ----------
+    dset_name : str
+        Dataset key in the input file
+    source_object : h5py.File
+        An open HDF5 file object.
+
+    Returns
+    -------
+    str
+        Plotting axis tag composed of names separated by '|' characters.
+    """
+    new_tags = []
+    if dset_name.startswith(LABEL_GROUP) or dset_name in TEXT_DATASETS:
+        return "index"
+    if dset_name.startswith(CLUSTER_GROUP) or dset_name == BOND_DSET:
+        return "index|index"
+    target_shape = source_object[dset_name].shape
+    time_steps = len(source_object["time"]) if "time" in source_object else -1
+    atom_count = (
+        len(source_object["composition/atom_indices"])
+        if "composition/atom_indices" in source_object
+        else -1
+    )
+    for ax_len in target_shape:
+        if ax_len == time_steps:
+            new_tags.append("time")
+        elif ax_len == atom_count:
+            new_tags.append("composition/atom_indices")
+        else:
+            new_tags.append("index")
+    return "|".join(new_tags)
 
 
 class SingleDataset:
@@ -121,6 +182,7 @@ class SingleDataset:
 
         self._data_limits = None
         self._imaginary_data = None
+        self.prefer_text = False
         self._valid = True
         self._scaling_factor = 1.0
         self._main_axis = None
@@ -178,12 +240,29 @@ class SingleDataset:
                     source[self._name].attrs["scaling_factor"],
                 )
 
-        self._data_unit = source[self._name].attrs["units"]
+        try:
+            self._data_unit = source[self._name].attrs["units"]
+        except KeyError:
+            LOG.warning("Dataset %s did not have the 'units' attribute.", self._name)
+            self._data_unit = TRAJ_UNITS.get(self._name, "unknown")
         self._n_dim = len(self._data.shape)
         self._data_shape = self._data.shape
-        self._axes_tag = source[self._name].attrs["axis"]
+        try:
+            self._axes_tag = source[self._name].attrs["axis"]
+        except KeyError:
+            LOG.warning("Dataset %s did not have the 'axis' attribute.", self._name)
+            self._axes_tag = TRAJ_AXES.get(self._name, "")
+        if not self._axes_tag:
+            self._axes_tag = guess_axis(self._name, source)
 
         self.create_axes_tags(self._axes_tag, source)
+        if (
+            "text" in source[self._name].attrs.get("tags", "").split(",")
+            or self._name in TEXT_DATASETS
+            or self._name.startswith("/atom_database")
+        ):
+            self.prefer_text = True
+            self._scaling_factor = 1
 
     @configure.register
     def _(
@@ -234,7 +313,8 @@ class SingleDataset:
         if data is None:
             self._data = None
             self._use_scaling = False
-            self._data_shape = next(iter(plot_axes.values())).shape
+            if plot_axes is not None:
+                self._data_shape = next(iter(plot_axes.values())).shape
             self._n_dim = 1
         elif uneven_array:
             self._data = data
@@ -253,6 +333,8 @@ class SingleDataset:
         self._data_unit = data_unit
 
         if plot_axes is None:
+            if self._data is None:
+                return
             for ax_number, npoints in enumerate(self._data.shape):
                 axis_key = f"index{ax_number}"
                 self._axes[axis_key] = np.arange(npoints)
@@ -303,7 +385,17 @@ class SingleDataset:
             else:
                 axis_key = aname
                 self._axes[axis_key] = source[axis_key][:]
-                self._axes_units[axis_key] = source[axis_key].attrs["units"]
+                axis_unit = str(source[axis_key].attrs.get("units", "")).strip()
+                if not axis_unit:
+                    axis_unit = BACKUP_TRAJECTORY_UNITS.get(
+                        axis_key.split("/")[-1].lower(), "N/A"
+                    )
+                    LOG.warning(
+                        "Axis %s is missing the 'units' attribute. Using %s",
+                        axis_key,
+                        axis_unit,
+                    )
+                self._axes_units[axis_key] = axis_unit
             self._axes_order.append(axis_key)
             self._axes_scaling[axis_key] = 1.0
             self._current_units[axis_key] = self._axes_units[axis_key]
@@ -393,6 +485,7 @@ class SingleDataset:
             "_axes_order",
             "_scaling_factor",
             "_data_unit",
+            "_data_shape",
             "_n_dim",
             "_filename",
         ]:
@@ -993,6 +1086,7 @@ class PlottingContext(QStandardItemModel):
                 row=row,
                 main_axis=row_data["Main axis"].text(),
                 legend_label=row_data["Legend label"].text(),
+                contains_text=self._datasets[key].prefer_text,
             )
 
         return result
@@ -1034,7 +1128,7 @@ class PlottingContext(QStandardItemModel):
                 new_dataset._linestyle,
                 new_dataset._marker or "None",
                 format(new_dataset._scaling_factor, SCALE_FACTOR_FORMAT)
-                if isinstance(new_dataset._scaling_factor, float)
+                if isinstance(new_dataset._scaling_factor, (float, int))
                 else summarise_array(
                     new_dataset._scaling_factor, show=1, arr_fmt=SCALE_FACTOR_FORMAT
                 ),
