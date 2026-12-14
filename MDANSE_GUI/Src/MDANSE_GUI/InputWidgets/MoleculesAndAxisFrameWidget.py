@@ -27,7 +27,6 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, layout_type="QGridLayout", **kwargs)
-        default_option = self._configurator.default
 
         traj_config = kwargs.get("trajectory_configurator")
         trajectory = traj_config["instance"]
