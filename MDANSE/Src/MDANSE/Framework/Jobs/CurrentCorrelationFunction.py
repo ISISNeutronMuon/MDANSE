@@ -413,11 +413,11 @@ class CurrentCorrelationFunction(IJob):
         for element in self._elements:
             rho_l[element] = np.zeros(
                 (self.configuration["frames"]["number"], 3, nQVectors),
-                dtype=np.complex64,
+                dtype=np.complex128,
             )
             rho_t[element] = np.zeros(
                 (self.configuration["frames"]["number"], 3, nQVectors),
-                dtype=np.complex64,
+                dtype=np.complex128,
             )
 
         grouped_indices = group_atom_indices(
