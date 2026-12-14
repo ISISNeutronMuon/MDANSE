@@ -102,6 +102,18 @@ class RigidBodyVelocityCorrelationFunction(IJob):
             "dependencies": {"frames": "frames"},
         },
     )
+    settings["axis_frame"] = (
+        "AxisFrameSelectionConfigurator",
+        {
+            "default": None,
+            "label": "Generates a molecular axis frame for each molecule.",
+            "dependencies": {"trajectory": "trajectory"}
+        },
+    )
+    settings["align"] = (
+        "BooleanConfigurator",
+        {"default": False, "label": "Rotates the molecular axis frame to the MOI axis"},
+    )
     settings["output_files"] = ("OutputFilesConfigurator", {})
     settings["running_mode"] = ("RunningModeConfigurator", {})
 
