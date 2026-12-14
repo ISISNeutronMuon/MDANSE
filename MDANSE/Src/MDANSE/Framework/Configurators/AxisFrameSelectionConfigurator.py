@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 from MDANSE.Framework.Configurators.IConfigurator import IConfigurator
+from .BooleanConfigurator import BOOL_MAPPING
 
 
 @IConfigurator.register("AxisFrameSelectionConfigurator")
@@ -26,7 +27,7 @@ class AxisFrameSelectionConfigurator(IConfigurator):
     label = "Axis frame in a molecule"
     tooltip = "Anchors which will define the molecule axis frame."
 
-    def configure(self, values: tuple):
+    def configure(self, values: tuple | None):
         """Set the anchors used to generate the molecular axis frame.
 
         Parameters
@@ -42,17 +43,20 @@ class AxisFrameSelectionConfigurator(IConfigurator):
 
         self._original_input = values
         trajectory_configurator = self.configurable[self.dependencies["trajectory"]]
+        chemical_system = trajectory_configurator["instance"].chemical_system
         if not trajectory_configurator.valid:
             self.error_status = "Input file not selected."
             return
 
-        molecules = trajectory_configurator.chemical_system.unique_molecules()
+        molecules = chemical_system.unique_molecules()
 
         if values is None:
             # default is to set the molecular axis to have axis frame
             # defined using the COM and atoms 0 and 1 as anchors
             for molecule in molecules:
-                self[molecule] = ("COM", 0, 1)
+                self[molecule] = ("COM", 0, 1, True)
+            self.error_status = "OK"
+            return
 
         if len(values) != len(molecules):
             self.error_status = (
@@ -61,17 +65,19 @@ class AxisFrameSelectionConfigurator(IConfigurator):
             )
 
         for value, molecule in zip(values, molecules):
-            if len(value) != 3:
+            if len(value) != 4:
                 self.error_status = (
-                    "Requires three atom indexes or the COM "
-                    "and two indexes to define molecular axis frame."
+                    "Unexpected number of elements. Requires three atom indexes "
+                    "or the COM and two indexes to define molecular axis frame. "
+                    "A true or false flag required to state whether axis will be"
+                    "aligned to MOI axes."
                 )
                 return
 
-            n_atms = len(trajectory_configurator.chemical_system.clusters[molecule][0])
+            n_atms = len(chemical_system.clusters[molecule][0])
 
             vals = []
-            for i, idx in enumerate(value):
+            for i, idx in enumerate(value[:3]):
                 try:
                     idx = int(idx)
                     if idx < 0 or idx >= n_atms:
@@ -91,6 +97,13 @@ class AxisFrameSelectionConfigurator(IConfigurator):
             if len(set(vals)) != 3:
                 self.error_status = f"Anchors for molecule {molecule} are not unique."
                 return
+
+            flag = value[3].lower() if isinstance(value[3], str) else value[3]
+            if flag not in BOOL_MAPPING:
+                self.error_status = "MOI alignment flag not recognised as a true/false value."
+                return
+            else:
+                vals.append(BOOL_MAPPING[flag])
 
             self[molecule] = vals
 
