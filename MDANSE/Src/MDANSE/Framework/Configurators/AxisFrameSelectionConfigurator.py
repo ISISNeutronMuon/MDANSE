@@ -28,7 +28,7 @@ class AxisFrameSelectionConfigurator(IConfigurator):
     label = "Axis frame in a molecule"
     tooltip = "Anchors which will define the molecule axis frame."
 
-    def configure(self, values: tuple | None):
+    def configure(self, values: tuple | None):  # noqa: PLR0911
         """Set the anchors used to generate the molecular axis frame.
 
         Parameters
@@ -65,7 +65,7 @@ class AxisFrameSelectionConfigurator(IConfigurator):
                 f"Trajectory contains {len(molecules)} molecule types"
             )
 
-        for value, molecule in zip(values, molecules):
+        for value, molecule in zip(values, molecules, strict=True):
             if len(value) != 4:
                 self.error_status = (
                     "Unexpected number of elements. Requires three atom indexes "
@@ -80,8 +80,8 @@ class AxisFrameSelectionConfigurator(IConfigurator):
             vals = []
             for i, idx in enumerate(value[:3]):
                 try:
-                    idx = int(idx)
-                    if idx < 0 or idx >= n_atms:
+                    j = int(idx)
+                    if j < 0 or j >= n_atms:
                         self.error_status = f"Atom index {i} is out of range. Molecule {molecule} has {n_atms} atoms."
                         return
                 except ValueError:
@@ -93,7 +93,8 @@ class AxisFrameSelectionConfigurator(IConfigurator):
                             f"Atom index {i} unable to be converted to an integer."
                         )
                         return
-                vals.append(idx)
+                    j = "COM"
+                vals.append(j)
 
             if len(set(vals)) != 3:
                 self.error_status = f"Anchors for molecule {molecule} are not unique."
