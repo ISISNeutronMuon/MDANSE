@@ -52,7 +52,9 @@ from .MDTrajTopologyFileWidget import (
 )
 from .MoleculeAndAxisWidget import MoleculeAndAxisWidget as MoleculeAndAxisWidget
 from .MoleculePreviewWidget import MoleculePreviewWidget as MoleculePreviewWidget
-from .MoleculesAndAxisFrameWidget import MoleculesAndAxisFrameWidget as MoleculesAndAxisFrameWidget
+from .MoleculesAndAxisFrameWidget import (
+    MoleculesAndAxisFrameWidget as MoleculesAndAxisFrameWidget,
+)
 from .MoleculeWidget import MoleculeWidget as MoleculeWidget
 from .MultiInputFileWidget import MultiInputFileWidget as MultiInputFileWidget
 from .MultipleCombosWidget import MultipleCombosWidget as MultipleCombosWidget

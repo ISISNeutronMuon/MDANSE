@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 from MDANSE.Framework.Configurators.IConfigurator import IConfigurator
+
 from .BooleanConfigurator import BOOL_MAPPING
 
 
@@ -100,7 +101,9 @@ class AxisFrameSelectionConfigurator(IConfigurator):
 
             flag = value[3].lower() if isinstance(value[3], str) else value[3]
             if flag not in BOOL_MAPPING:
-                self.error_status = "MOI alignment flag not recognised as a true/false value."
+                self.error_status = (
+                    "MOI alignment flag not recognised as a true/false value."
+                )
                 return
             else:
                 vals.append(BOOL_MAPPING[flag])

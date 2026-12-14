@@ -107,7 +107,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         {
             "default": None,
             "label": "Generates a molecular axis frame for each molecule.",
-            "dependencies": {"trajectory": "trajectory"}
+            "dependencies": {"trajectory": "trajectory"},
         },
     )
     settings["output_files"] = ("OutputFilesConfigurator", {})

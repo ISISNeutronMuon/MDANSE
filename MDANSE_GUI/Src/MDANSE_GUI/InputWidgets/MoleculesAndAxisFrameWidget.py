@@ -20,8 +20,6 @@ from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QComboBox, QLabel
 
 from MDANSE_GUI.InputWidgets.WidgetBase import WidgetBase
-from MDANSE_GUI.InputWidgets.MoleculePreviewWidget import MoleculePreviewWidget
-
 
 
 class MoleculesAndAxisFrameWidget(WidgetBase):
@@ -63,7 +61,9 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
         for i, mol_name in enumerate(unique_molecules):
             self._layout.addWidget(QLabel(mol_name), i, 0)
             index_elements = ["COM"]
-            index_elements.extend(str(x) for x in range(len(self.mol_dict[mol_name]["atom_indices"])))
+            index_elements.extend(
+                str(x) for x in range(len(self.mol_dict[mol_name]["atom_indices"]))
+            )
 
             label = QLabel("Anchor 0:")
             label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -91,7 +91,6 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
             box_2.addItems(index_elements)
             box_2.setCurrentText("1")
             self._layout.addWidget(box_2, i, 6)
-
 
     def default_labels(self):
         """Each Widget should have a default tooltip and label,
