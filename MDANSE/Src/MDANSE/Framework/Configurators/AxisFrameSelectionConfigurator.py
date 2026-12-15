@@ -50,6 +50,12 @@ class AxisFrameSelectionConfigurator(IConfigurator):
             return
 
         molecules = chemical_system.unique_molecules()
+        if not len(molecules):
+            self.error_status = (
+                "The trajectory does not contain molecule definitions."
+                " You can find molecules using TrajectoryEditor."
+            )
+            return
 
         if values is None:
             # default is to set the molecular axis to have axis frame

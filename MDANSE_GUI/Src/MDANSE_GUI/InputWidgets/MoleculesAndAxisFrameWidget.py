@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import numpy as np
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import QComboBox, QLabel
+from qtpy.QtWidgets import QCheckBox, QComboBox, QLabel
 
 from MDANSE_GUI.InputWidgets.WidgetBase import WidgetBase
 
@@ -32,6 +32,8 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
         trajectory = traj_config["instance"]
         unique_molecules = trajectory.chemical_system.unique_molecules()
         traj_bond_list = trajectory.chemical_system._bonds
+
+        self.default_labels()
 
         self.mol_dict = {}
         for mol_name in unique_molecules:
@@ -57,20 +59,22 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
                 "bond_list": bonds,
             }
 
+        self._fields = []
         for i, mol_name in enumerate(unique_molecules):
             self._layout.addWidget(QLabel(mol_name), i, 0)
-            index_elements = ["COM"]
-            index_elements.extend(
+            index_elements= [
                 str(x) for x in range(len(self.mol_dict[mol_name]["atom_indices"]))
-            )
+            ]
 
             label = QLabel("Anchor 0:")
             label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             self._layout.addWidget(label, i, 1)
             box_0 = QComboBox(self._base)
             box_0.setEditable(False)
-            box_0.addItems(index_elements)
+            box_0.addItems(["COM"] + index_elements)
             box_0.setCurrentText("COM")
+            box_0.setToolTip(self._anchor_tooltip)
+            box_0.currentTextChanged.connect(self.updateValue)
             self._layout.addWidget(box_0, i, 2)
 
             label = QLabel("Anchor 1:")
@@ -80,6 +84,8 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
             box_1.setEditable(False)
             box_1.addItems(index_elements)
             box_1.setCurrentText("0")
+            box_1.setToolTip(self._anchor_tooltip)
+            box_1.currentTextChanged.connect(self.updateValue)
             self._layout.addWidget(box_1, i, 4)
 
             label = QLabel("Anchor 2:")
@@ -89,7 +95,20 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
             box_2.setEditable(False)
             box_2.addItems(index_elements)
             box_2.setCurrentText("1")
+            box_2.setToolTip(self._anchor_tooltip)
+            box_2.currentTextChanged.connect(self.updateValue)
             self._layout.addWidget(box_2, i, 6)
+
+            label = QLabel("Align to MOI:")
+            label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            self._layout.addWidget(label, i, 7)
+            check = QCheckBox(self._base)
+            check.setTristate(False)
+            check.setToolTip(self._moi_tooltip)
+            check.stateChanged.connect(self.updateValue)
+            self._layout.addWidget(check, i, 8)
+
+            self._fields.append([box_0, box_1, box_2, check])
 
     def default_labels(self):
         """Each Widget should have a default tooltip and label,
@@ -98,12 +117,24 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
         is being configured."""
         if self._label_text == "":
             self._label_text = "MoleculesAndAxisFrameWidget"
-        if self._tooltip == "":
-            self._tooltip = "Sets the axis frame for each molecule."
-        self._field.setToolTip(self._tooltip)
+        self._anchor_tooltip = ("Sets one of the positions the axis frame "
+                                "for each molecule will be generated from.")
+        self._moi_tooltip = ("After molecular axis frame is generated, "
+                             "rotate it so its is aligned with the MOI axes. "
+                             "The first and last axis will be aligned to the "
+                             "MOI axes with the largest and smallest MOI.")
 
     def configure_using_default(self):
         """Do nothing in the case of this widget."""
 
     def get_widget_value(self):
-        return None
+        results = []
+        for field in self._fields:
+            box_0, box_1, box_2, check = field
+            results.append((
+                box_0.currentText(),
+                box_1.currentText(),
+                box_2.currentText(),
+                check.isChecked()
+            ))
+        return results
