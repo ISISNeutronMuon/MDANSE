@@ -282,7 +282,7 @@ class DynamicCoherentStructureFactor(IJob):
         for element in self.unique_names:
             rho[element] = np.zeros(
                 (self.configuration["frames"]["number"], nQVectors),
-                dtype=np.complex64,
+                dtype=np.complex128,
             )
 
         cell_present = True
