@@ -52,18 +52,16 @@ def build_mdtraj_topology(mdanse_traj: Trajectory) -> mdtraj_topology:
     }
     elements = [mdanse_traj.atom_types[index] for index in selected_indices]
     names = [mdanse_traj.atom_names[index] for index in selected_indices]
-    residues = [default_residue] * len(elements)
+    residues = [default_residue] * len(mdanse_traj.atom_names)
     for label, mol_indices in mdanse_traj.chemical_system._labels.items():
         res = new_topology.add_residue(label, chain)
         for index in mol_indices:
             if index in selected_indices:
                 residues[index] = res
     mdtraj_atoms = {}
-    for index, name, element, residue in zip(
-        selected_indices, names, elements, residues, strict=True
-    ):
+    for index, name, element in zip(selected_indices, names, elements, strict=True):
         mdtraj_atoms[index] = new_topology.add_atom(
-            name, mdtraj_elements[element], residue
+            name, mdtraj_elements[element], residues[index]
         )
     if mdanse_traj.chemical_system._bonds:
         bond_list = mdanse_traj.chemical_system._bonds
