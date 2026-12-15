@@ -124,6 +124,7 @@ class ChemicalSystem:
         self._rdkit_map = {}
         self._rdkit_map_inv = {}
         self._rdkit_dummy_atms = set()
+        self._ring_detection_done = False
 
         self._unique_elements = set()
 
@@ -299,13 +300,14 @@ class ChemicalSystem:
                         mol_bond.GetBeginAtom().SetIsAromatic(True)
                         mol_bond.GetEndAtom().SetIsAromatic(True)
 
-        # determine ring info for the rdkit_mol so the SMART pattern like
-        # [cR1] can be used
-        Chem.GetSymmSSSR(
-            self.rdkit_mol,
-            algorithm=Chem.SymmetrizeSSSRAlgorithm.LEGACY,
-            recalcSSSR=False,
-        )
+    def rdkit_detect_rings(self):
+        """Determine ring information for the rdkit_mol.
+
+        This allows SMARTS patterns like [cR1] to be used.
+        """
+        if not self._ring_detection_done:
+            Chem.GetSymmSSSR(self.rdkit_mol)
+            self._ring_detection_done = True
 
     def add_labels(self, label_dict: dict[str, list[int]]):
         for key, item in label_dict.items():
@@ -375,6 +377,7 @@ class ChemicalSystem:
         set[int]
             An set of matched atom indices.
         """
+        self.rdkit_detect_rings()
         try:
             matches = self.rdkit_mol.GetSubstructMatches(
                 Chem.MolFromSmarts(smarts), maxMatches=maxmatches
