@@ -62,7 +62,7 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
         self._fields = []
         for i, mol_name in enumerate(unique_molecules):
             self._layout.addWidget(QLabel(mol_name), i, 0)
-            index_elements= [
+            index_elements = [
                 str(x) for x in range(len(self.mol_dict[mol_name]["atom_indices"]))
             ]
 
@@ -117,12 +117,16 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
         is being configured."""
         if self._label_text == "":
             self._label_text = "MoleculesAndAxisFrameWidget"
-        self._anchor_tooltip = ("Sets one of the positions the axis frame "
-                                "for each molecule will be generated from.")
-        self._moi_tooltip = ("After molecular axis frame is generated, "
-                             "rotate it so its is aligned with the MOI axes. "
-                             "The first and last axis will be aligned to the "
-                             "MOI axes with the largest and smallest MOI.")
+        self._anchor_tooltip = (
+            "Sets one of the positions the axis frame "
+            "for each molecule will be generated from."
+        )
+        self._moi_tooltip = (
+            "After molecular axis frame is generated, "
+            "rotate it so its is aligned with the MOI axes. "
+            "The first and last axis will be aligned to the "
+            "MOI axes with the largest and smallest MOI."
+        )
 
     def configure_using_default(self):
         """Do nothing in the case of this widget."""
@@ -131,10 +135,12 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
         results = []
         for field in self._fields:
             box_0, box_1, box_2, check = field
-            results.append((
-                box_0.currentText(),
-                box_1.currentText(),
-                box_2.currentText(),
-                check.isChecked()
-            ))
+            results.append(
+                (
+                    box_0.currentText(),
+                    box_1.currentText(),
+                    box_2.currentText(),
+                    check.isChecked(),
+                )
+            )
         return results
