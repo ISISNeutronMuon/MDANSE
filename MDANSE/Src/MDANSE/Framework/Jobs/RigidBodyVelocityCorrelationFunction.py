@@ -23,6 +23,7 @@ from MDANSE.Framework.Jobs.CartesianCorrelationFunction import (
     calculate_correlation_function,
 )
 from MDANSE.Framework.Jobs.IJob import IJob
+from MDANSE.Mathematics.Geometry import moment_of_inertia
 from MDANSE.Mathematics.Signal import differentiate
 
 
@@ -191,7 +192,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         """
         mol_name = self.grouped_names[index]
         atm_idxs = self.grouped_indices[index]
-        masses = [self.masses[atm_idx] for atm_idx in atm_idxs]
+        masses = np.array([self.masses[atm_idx] for atm_idx in atm_idxs])
         coords = self.trajectory.read_atomic_trajectory_many(
             atm_idxs,
             first=self.configuration["frames"]["first"],
@@ -199,10 +200,46 @@ class RigidBodyVelocityCorrelationFunction(IJob):
             step=self.configuration["frames"]["step"],
         )
 
-        # TODO add user defined molecular axis frame and align coordinates
-
+        coords = coords - np.average(coords[0], weights=masses, axis=0)
         r_com_lab = np.average(coords, weights=masses, axis=1)
         r_int = coords - r_com_lab[:, np.newaxis, :]
+
+        anchor_0, anchor_1, anchor_2, moi = self.configuration["axis_frame"][mol_name]
+        mole_int_0 = r_int[0]
+
+        if anchor_0 == "COM":
+            anchor_0 = np.zeros(3)
+        else:
+            anchor_0 = mole_int_0[anchor_0]
+        anchor_1 = mole_int_0[anchor_1]
+        anchor_2 = mole_int_0[anchor_2]
+
+        # molecular axis frame
+        x = anchor_1 - anchor_0
+        x = x / np.linalg.norm(x)
+        z = np.cross(x, anchor_2 - anchor_0)
+        z = z / np.linalg.norm(z)
+        y = np.cross(z, x)
+
+        if moi:
+            moi = moment_of_inertia(mole_int_0, np.zeros(3), masses)
+            e_vals, e_vecs = np.linalg.eigh(moi)
+
+            moi_x = e_vecs[:, 2]
+            moi_z = e_vecs[:, 0]
+
+            # eigenvector signs are arbitrary, align to molecular axis frame
+            if np.dot(moi_x, x) < 0:
+                moi_x = -moi_x
+            if np.dot(moi_z, z) < 0:
+                moi_z = -moi_z
+
+            x, z = moi_x, moi_z
+            y = np.cross(z, x)
+
+        # rotate coordinates to molecular or moi axis
+        r_com_lab = np.einsum("ij,tj->ti", np.vstack([x, y, z]), r_com_lab)
+        r_int = np.einsum("ij,taj->tai", np.vstack([x, y, z]), r_int)
 
         # similar to G. Chevrot (2013) Eq. (22) to (24) except we
         # find the incremental quaternion from steps r(n) to r(n+1)
