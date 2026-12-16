@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 
 import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.collections import QuadMesh
 from matplotlib.pyplot import colorbar as mpl_colorbar
 from more_itertools import ilen
 from scipy.interpolate import interp1d
@@ -34,7 +35,6 @@ from MDANSE_GUI.Tabs.Plotters.Plotter import Plotter
 if TYPE_CHECKING:
     from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as Toolbar
     from matplotlib.figure import Figure
-    from matplotlib.image import AxesImage
 
     from MDANSE.util_types import FloatArray
     from MDANSE_GUI.Tabs.Models.PlottingContext import PlottingContext
@@ -47,7 +47,7 @@ class Heatmap(Plotter):
     @dataclass
     class BackupInfo:
         ind: int
-        image: AxesImage = None
+        image: QuadMesh = None
         array: FloatArray = field(default_factory=lambda: np.empty((0,), dtype=float))
         minmax: tuple[float, float] = (-np.inf, np.inf)
         limits: tuple[float, float, float, float] = (-np.inf, np.inf, -np.inf, np.inf)
@@ -278,7 +278,7 @@ class Heatmap(Plotter):
 
     @staticmethod
     def _write_save_data(
-        file: TextIO, axis: Axes, line: AxesImage, ax_ind: int, line_ind: int
+        file: TextIO, axis: Axes, line: QuadMesh, ax_ind: int, line_ind: int
     ) -> None:
         """Write structured save data to csv file.
 
@@ -288,7 +288,7 @@ class Heatmap(Plotter):
             File to write to.
         axis : Axes
             Axis to write.
-        line : AxesImage
+        line : QuadMesh
             Heatmap to write.
         ax_ind : int
             Index of axis.
@@ -304,26 +304,20 @@ class Heatmap(Plotter):
         eol = writer.dialect.lineterminator
         file.write(f"# Axis: {title}; Line: {line_label or line_ind}{eol}")
 
-        data = line.get_array().T
-        extent = line.get_extent()
-
-        x, y = (
-            np.linspace(start, stop, n)
-            for (start, stop), n in zip(
-                (extent[:2], extent[2:]),
-                data.shape,
-                strict=True,
-            )
-        )
+        mesh_points = line.get_coordinates()
+        mesh_points = mesh_points[:-1, :, :] + mesh_points[1:, :, :]
+        mesh_points = mesh_points[:, :-1, :] + mesh_points[:, 1:, :]
+        mesh_points /= 4
+        data = line.get_array().reshape((mesh_points.shape[0], mesh_points.shape[1]))
 
         writer.writerow((xlabel or "index", ylabel or "value", "data"))
         for (i, j), dat in np.ndenumerate(data):
-            writer.writerow((x[i], y[j], dat))
+            writer.writerow((mesh_points[i, j, 0], mesh_points[i, j, 1], dat))
 
         file.write(eol)
 
     @staticmethod
-    def _get_datasets(axis: Axes) -> Iterator[AxesImage]:
+    def _get_datasets(axis: Axes) -> Iterator[QuadMesh]:
         """Yield datasets from axis.
 
         Parameters
@@ -336,7 +330,7 @@ class Heatmap(Plotter):
         AxesImage
             Each image in dataset.
         """
-        yield from axis.get_images()
+        yield from [x for x in axis.collections if isinstance(x, QuadMesh)]
 
     def _plot_single(
         self,
@@ -347,7 +341,7 @@ class Heatmap(Plotter):
         label: str,
         axis_labels: tuple[str, str],
         colour: str,
-    ) -> AxesImage:
+    ) -> QuadMesh:
         dataset = databundle.dataset
 
         x_label, y_label = axis_labels
