@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import itertools as it
+from collections import Counter
 
 import numpy as np
 
@@ -136,6 +137,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
                 self.grouped_indices.append(cluster)
 
         self.numberOfSteps = len(self.grouped_names)
+        self.n_molecules = Counter(self.grouped_names)
 
         self.frames_number = self.configuration["frames"]["number"]
         self.n_frames = self.configuration["frames"]["n_frames"]
@@ -148,41 +150,34 @@ class RigidBodyVelocityCorrelationFunction(IJob):
             units="ps",
         )
 
-        self._cf_components = ["isotropic"]
-        for i, j in it.combinations_with_replacement(["x", "y", "z"], 2):
-            self._cf_components.append(f"{i}{j}")
+        self._cf_components = [("vv", "com_iso"), ("ww", "ang_iso")]
+        for (a, i), (b, j) in it.combinations_with_replacement(
+            [("v", "x"), ("v", "y"), ("v", "z"), ("w", "x"), ("w", "y"), ("w", "z")], 2
+        ):
+            self._cf_components.append((f"{a}{b}", f"{i}{j}"))
 
-        for mol_name in self.grouped_names:
-            for component in self._cf_components:
+        for mol_name in self.n_molecules:
+            for i, j in self._cf_components:
+                if i == "vv":
+                    units = "nm2/ps2"
+                elif i == "vw":
+                    units = "nm/ps2"
+                else:
+                    units = "1/ps2"
                 self._outputData.add(
-                    f"rbvcf/{mol_name}/com_lab/{component}",
+                    f"rbvcf/{mol_name}/lab/{i}/{j}",
                     "LineOutputVariable",
                     (self.configuration["frames"]["n_frames"],),
                     axis="rbvcf/axes/time",
-                    units="nm2/ps2",
-                    main_result=component == "isotropic",
+                    units=units,
+                    main_result=j == "com_iso",
                 )
                 self._outputData.add(
-                    f"rbvcf/{mol_name}/com_mol/{component}",
+                    f"rbvcf/{mol_name}/mol/{i}/{j}",
                     "LineOutputVariable",
                     (self.configuration["frames"]["n_frames"],),
                     axis="rbvcf/axes/time",
-                    units="nm2/ps2",
-                )
-                self._outputData.add(
-                    f"rbvcf/{mol_name}/w_lab/{component}",
-                    "LineOutputVariable",
-                    (self.configuration["frames"]["n_frames"],),
-                    axis="rbvcf/axes/time",
-                    units="1/ps2",
-                    main_result=component == "isotropic",
-                )
-                self._outputData.add(
-                    f"rbvcf/{mol_name}/w_mol/{component}",
-                    "LineOutputVariable",
-                    (self.configuration["frames"]["n_frames"],),
-                    axis="rbvcf/axes/time",
-                    units="1/ps2",
+                    units=units,
                 )
 
     def run_step(self, index: int) -> tuple[int, tuple]:
@@ -247,6 +242,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         z = np.cross(x, anchor_2 - anchor_0)
         z = z / np.linalg.norm(z)
         y = np.cross(z, x)
+        axis_frame = np.vstack([x, y, z])
 
         if moi:
             moi = moment_of_inertia(mole_int_0, np.zeros(3), masses)
@@ -255,18 +251,20 @@ class RigidBodyVelocityCorrelationFunction(IJob):
             moi_x = e_vecs[:, 2]
             moi_z = e_vecs[:, 0]
 
-            # eigenvector signs are arbitrary, align to molecular axis frame
-            if np.dot(moi_x, x) < 0:
-                moi_x = -moi_x
-            if np.dot(moi_z, z) < 0:
-                moi_z = -moi_z
+            # eigenvector signs are arbitrary, align to the molecular axis it
+            # overlaps the most
+            overlaps = axis_frame @ moi_x
+            moi_x = moi_x if overlaps[np.argmax(np.abs(overlaps))] >= 0 else -moi_x
+            overlaps = axis_frame @ moi_z
+            moi_z = moi_z if overlaps[np.argmax(np.abs(overlaps))] >= 0 else -moi_z
 
             x, z = moi_x, moi_z
             y = np.cross(z, x)
+            axis_frame = np.vstack([x, y, z])
 
         # rotate coordinates to molecular or moi axis
-        r_com_lab = np.einsum("ij,tj->ti", np.vstack([x, y, z]), r_com_lab)
-        r_int = np.einsum("ij,taj->tai", np.vstack([x, y, z]), r_int)
+        r_com_lab = np.einsum("ij,tj->ti", axis_frame, r_com_lab)
+        r_int = np.einsum("ij,taj->tai", axis_frame, r_int)
 
         # similar to G. Chevrot (2013) Eq. (22) to (24) except we
         # find the incremental quaternion from steps r(n) to r(n+1)
@@ -328,13 +326,6 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         rot_mat = rotation_matrix(quat)
         v_com_mol = np.einsum("tij,ti->tj", rot_mat, v_com_lab)
 
-        vcf_com_lab = calculate_correlation_function(
-            v_com_lab, self.n_configs, self.n_frames
-        )
-        vcf_com_mol = calculate_correlation_function(
-            v_com_mol, self.n_configs, self.n_frames
-        )
-
         v_quat = np.zeros_like(quat)
         for axis in range(4):
             v_quat[:, axis] = differentiate(
@@ -358,7 +349,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         q_mat[:, 2, 2] = quat[:, 1]
         q_mat[:, 2, 3] = quat[:, 0]
         q_mat = 2 * q_mat
-        vcf_w_lab = np.einsum("tij,tj->ti", q_mat, v_quat)
+        v_ang_lab = np.einsum("tij,tj->ti", q_mat, v_quat)
 
         # G. Chevrot (2013) Eq. (30)
         q_mat[:, 0, 2] = 2 * quat[:, 3]
@@ -367,47 +358,57 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         q_mat[:, 1, 3] = 2 * quat[:, 1]
         q_mat[:, 2, 1] = 2 * quat[:, 2]
         q_mat[:, 2, 2] = -2 * quat[:, 1]
-        vcf_w_mol = np.einsum("tij,tj->ti", q_mat, v_quat)
+        v_ang_mol = np.einsum("tij,tj->ti", q_mat, v_quat)
 
-        vcf_w_lab = calculate_correlation_function(
-            vcf_w_lab, self.n_configs, self.n_frames
+        vcf_lab = calculate_correlation_function(
+            np.concatenate((v_com_lab, v_ang_lab), axis=-1),
+            self.n_configs,
+            self.n_frames,
         )
-        vcf_w_mol = calculate_correlation_function(
-            vcf_w_mol, self.n_configs, self.n_frames
+        vcf_mol = calculate_correlation_function(
+            np.concatenate((v_com_mol, v_ang_mol), axis=-1),
+            self.n_configs,
+            self.n_frames,
         )
 
-        return index, (vcf_com_lab, vcf_com_mol, vcf_w_lab, vcf_w_mol, mol_name)
+        return index, (vcf_lab, vcf_mol, mol_name)
 
     def combine(self, index: int, x: tuple):
-        vcf_com_lab, vcf_com_mol, vcf_w_lab, vcf_w_mol, mol_name = x
+        vcf_lab, vcf_mol, mol_name = x
+        n_molecules = self.n_molecules[mol_name]
 
-        self._outputData[f"rbvcf/{mol_name}/com_lab/isotropic"] += (
-            vcf_com_lab[0] + vcf_com_lab[3] + vcf_com_lab[5]
-        ) / (3 * self.numberOfSteps)
-        self._outputData[f"rbvcf/{mol_name}/com_mol/isotropic"] += (
-            vcf_com_mol[0] + vcf_com_mol[3] + vcf_com_mol[5]
-        ) / (3 * self.numberOfSteps)
-        self._outputData[f"rbvcf/{mol_name}/w_lab/isotropic"] += (
-            vcf_w_lab[0] + vcf_w_lab[3] + vcf_w_lab[5]
-        ) / (3 * self.numberOfSteps)
-        self._outputData[f"rbvcf/{mol_name}/w_mol/isotropic"] += (
-            vcf_w_mol[0] + vcf_w_mol[3] + vcf_w_mol[5]
-        ) / (3 * self.numberOfSteps)
+        self._outputData[f"rbvcf/{mol_name}/lab/vv/com_iso"] += (
+            vcf_lab[0] + vcf_lab[6] + vcf_lab[11]
+        ) / (3 * n_molecules)
+        self._outputData[f"rbvcf/{mol_name}/lab/ww/ang_iso"] += (
+            vcf_lab[15] + vcf_lab[18] + vcf_lab[20]
+        ) / (3 * n_molecules)
 
-        for i, (j, k) in enumerate(
-            it.combinations_with_replacement(["x", "y", "z"], 2)
+        self._outputData[f"rbvcf/{mol_name}/mol/vv/com_iso"] += (
+            vcf_mol[0] + vcf_mol[6] + vcf_mol[11]
+        ) / (3 * n_molecules)
+        self._outputData[f"rbvcf/{mol_name}/mol/ww/ang_iso"] += (
+            vcf_mol[15] + vcf_mol[18] + vcf_mol[20]
+        ) / (3 * n_molecules)
+
+        for i, ((a, j), (b, k)) in enumerate(
+            it.combinations_with_replacement(
+                [
+                    ("v", "x"),
+                    ("v", "y"),
+                    ("v", "z"),
+                    ("w", "x"),
+                    ("w", "y"),
+                    ("w", "z"),
+                ],
+                2,
+            )
         ):
-            self._outputData[f"rbvcf/{mol_name}/com_lab/{j}{k}"] += (
-                vcf_com_lab[i] / self.numberOfSteps
+            self._outputData[f"rbvcf/{mol_name}/lab/{a}{b}/{j}{k}"] += (
+                vcf_lab[i] / n_molecules
             )
-            self._outputData[f"rbvcf/{mol_name}/com_mol/{j}{k}"] += (
-                vcf_com_mol[i] / self.numberOfSteps
-            )
-            self._outputData[f"rbvcf/{mol_name}/w_lab/{j}{k}"] += (
-                vcf_w_lab[i] / self.numberOfSteps
-            )
-            self._outputData[f"rbvcf/{mol_name}/w_mol/{j}{k}"] += (
-                vcf_w_mol[i] / self.numberOfSteps
+            self._outputData[f"rbvcf/{mol_name}/mol/{a}{b}/{j}{k}"] += (
+                vcf_mol[i] / n_molecules
             )
 
     def finalize(self):

@@ -29,17 +29,12 @@ from MDANSE.MolecularDynamics.TrajectoryUtils import group_atom_indices
 
 
 def calculate_correlation_function(series, n_configs, n_frames):
-    u_x = series[..., 0]
-    u_y = series[..., 1]
-    u_z = series[..., 2]
-
+    fast_len = fft.next_fast_len(series.shape[0])
+    v = fft.rfft(series, n=fast_len, axis=0)
+    w = fft.rfft(series[:n_configs], n=fast_len, axis=0)
     cfs = []
-    for u_i, u_j in it.combinations_with_replacement([u_x, u_y, u_z], 2):
-        fast_len = fft.next_fast_len(len(u_i))
-        v = fft.fft(u_i, n=fast_len, axis=0)
-        w = fft.fft(u_j[:n_configs], n=fast_len, axis=0)
-        single_corr = fft.ifft(v * w.conj(), axis=0)[:n_frames] / n_configs
-        cfs.append(single_corr.real)
+    for i, j in it.combinations_with_replacement(range(series.shape[1]), 2):
+        cfs.append(fft.irfft(v[:, i] * w[:, j].conj(), axis=0)[:n_frames] / n_configs)
     return cfs
 
 
