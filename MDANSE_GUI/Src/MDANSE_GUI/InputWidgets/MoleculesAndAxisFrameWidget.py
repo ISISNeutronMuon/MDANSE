@@ -110,6 +110,8 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
 
             self._fields.append([box_0, box_1, box_2, check])
 
+        self.updateValue()
+
     def default_labels(self):
         """Each Widget should have a default tooltip and label,
         which will be set in this method, unless specific
