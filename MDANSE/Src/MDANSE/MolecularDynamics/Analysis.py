@@ -40,7 +40,10 @@ def scipy_correlate_2D(
     fast_len = fft.next_fast_len(n_frames)
     v = fft.rfft(input_array_1, n=fast_len, axis=0)
     w = fft.rfft(input_array_2[:n_configs], n=fast_len, axis=0)
-    return fft.irfft(np.sum(v * w.conj(), axis=sum_axis), axis=0)[:n_frames] / n_configs
+    return (
+        fft.irfft(np.sum(v * w.conj(), axis=sum_axis), n=fast_len, axis=0)[:n_frames]
+        / n_configs
+    )
 
 
 def mean_square_displacement_many(coords: FloatArray, n_configs: int) -> FloatArray:
