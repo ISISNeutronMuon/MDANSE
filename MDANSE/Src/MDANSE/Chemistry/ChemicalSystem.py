@@ -299,6 +299,10 @@ class ChemicalSystem:
                         mol_bond.GetBeginAtom().SetIsAromatic(True)
                         mol_bond.GetEndAtom().SetIsAromatic(True)
 
+                for i, j in mapping.items():
+                    charge = submolecule.GetAtomWithIdx(j).GetFormalCharge()
+                    self.rdkit_mol.GetAtomWithIdx(i).SetFormalCharge(charge)
+
         # determine ring info for the rdkit_mol so the SMART pattern like
         # [cR1] can be used
         Chem.GetSymmSSSR(self.rdkit_mol)
