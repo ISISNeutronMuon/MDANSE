@@ -34,7 +34,9 @@ def calculate_correlation_function(series, n_configs, n_frames):
     w = fft.rfft(series[:n_configs], n=fast_len, axis=0)
     cfs = []
     for i, j in it.combinations_with_replacement(range(series.shape[-1]), 2):
-        cfs.append(fft.irfft(v[..., i] * w[..., j].conj(), axis=0)[:n_frames] / n_configs)
+        cfs.append(
+            fft.irfft(v[..., i] * w[..., j].conj(), axis=0)[:n_frames] / n_configs
+        )
     return cfs
 
 
