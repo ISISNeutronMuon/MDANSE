@@ -234,7 +234,7 @@ class Heatmap(Plotter):
 
             image = self._plot_single(
                 axes,
-                plane[:, ::-1].T,
+                plane.T,
                 databundle,
                 label=label,
                 axis_labels=axis_labels,
@@ -355,24 +355,13 @@ class Heatmap(Plotter):
         x_axis = dataset.x_axis(x_label)
         y_axis = dataset.x_axis(y_label)
 
-        dx = (x_axis[-1] - x_axis[0]) / (len(x_axis) - 1)
-        dy = (y_axis[-1] - y_axis[0]) / (len(y_axis) - 1)
-
-        limits = (
-            x_axis[0] - dx / 2,
-            x_axis[-1] + dx / 2,
-            y_axis[0] - dy / 2,
-            y_axis[-1] + dy / 2,
-        )
-
         axes.set_xlabel(f"{x_label} ({dataset._current_units[x_label]})")
         axes.set_ylabel(f"{y_label} ({dataset._current_units[y_label]})")
 
-        image = axes.imshow(
+        image = axes.pcolormesh(
+            x_axis,
+            y_axis,
             plane,
-            extent=limits,
-            aspect="auto",
-            interpolation=None,
             cmap=colour,
         )
 
