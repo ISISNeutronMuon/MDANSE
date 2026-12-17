@@ -183,6 +183,12 @@ class RigidBodyVelocityCorrelationFunction(IJob):
     def run_step(self, index: int) -> tuple[int, tuple]:
         """Runs a single step of the job.
 
+        Results labelled 'lab' are expressed in the axes of the MD
+        trajectory. Results labelled 'mol' are expressed in the
+        molecule-fixed frame. Note that this is slightly different to
+        G. Chevrot (2013) where apparently for the lab frame they use
+        the MOI axis for the molecule at t=0.
+
         Parameters
         ----------
         index : int
@@ -262,10 +268,6 @@ class RigidBodyVelocityCorrelationFunction(IJob):
             y = np.cross(z, x)
             axis_frame = np.vstack([x, y, z])
 
-        # rotate coordinates to molecular or moi axis
-        r_com_lab = np.einsum("ij,tj->ti", axis_frame, r_com_lab)
-        r_int = np.einsum("ij,taj->tai", axis_frame, r_int)
-
         # similar to G. Chevrot (2013) Eq. (22) to (24) except we
         # find the incremental quaternion from steps r(n) to r(n+1)
         # then do a cumulative quaternion multiplication to get the
@@ -324,7 +326,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
 
         # G. Chevrot (2013) Eq. (27)
         rot_mat = rotation_matrix(quat)
-        v_com_mol = np.einsum("tij,ti->tj", rot_mat, v_com_lab)
+        v_com_mol = np.einsum("tij,ti->tj", rot_mat, v_com_lab) @ axis_frame.T
 
         v_quat = np.zeros_like(quat)
         for axis in range(4):
@@ -358,7 +360,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         q_mat[:, 1, 3] = 2 * quat[:, 1]
         q_mat[:, 2, 1] = 2 * quat[:, 2]
         q_mat[:, 2, 2] = -2 * quat[:, 1]
-        v_ang_mol = np.einsum("tij,tj->ti", q_mat, v_quat)
+        v_ang_mol = np.einsum("tij,tj->ti", q_mat, v_quat) @ axis_frame.T
 
         vcf_lab = calculate_correlation_function(
             np.concatenate((v_com_lab, v_ang_lab), axis=-1),
