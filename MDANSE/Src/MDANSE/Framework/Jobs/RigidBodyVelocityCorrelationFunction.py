@@ -129,9 +129,14 @@ class RigidBodyVelocityCorrelationFunction(IJob):
             for atom_index in self.trajectory.atom_indices
         }
 
+        self.axis_config = self["axis_frame"]
+        self.selected_molecules = list(self.axis_config["molecules"].keys())
+
         self.grouped_names = []
         self.grouped_indices = []
         for cluster_name in self.chemical_system.clusters:
+            if cluster_name not in self.selected_molecules:
+                continue
             for cluster in self.chemical_system.clusters[cluster_name]:
                 self.grouped_names.append(cluster_name)
                 self.grouped_indices.append(cluster)
@@ -232,7 +237,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         r_com_lab = np.average(coords, weights=masses, axis=1)
         r_int = coords - r_com_lab[:, np.newaxis, :]
 
-        anchor_0, anchor_1, anchor_2, moi = self.configuration["axis_frame"][mol_name]
+        anchor_0, anchor_1, anchor_2, moi = self.axis_config["molecules"][mol_name]
         mole_int_0 = r_int[0]
 
         if anchor_0 == "COM":

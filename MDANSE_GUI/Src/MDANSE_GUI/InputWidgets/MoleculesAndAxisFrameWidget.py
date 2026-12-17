@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import numpy as np
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import QCheckBox, QComboBox, QLabel
+from qtpy.QtWidgets import QCheckBox, QComboBox, QLabel, QPushButton
 
 from MDANSE_GUI.InputWidgets.WidgetBase import WidgetBase
 
@@ -59,56 +59,61 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
                 "bond_list": bonds,
             }
 
+        self._layout.addWidget(QLabel("Molecule name"), 0, 0)
+        self._layout.addWidget(QLabel("Anchor 0", alignment=Qt.AlignmentFlag.AlignCenter), 0, 1)
+        self._layout.addWidget(QLabel("Anchor 1", alignment=Qt.AlignmentFlag.AlignCenter), 0, 2)
+        self._layout.addWidget(QLabel("Anchor 2", alignment=Qt.AlignmentFlag.AlignCenter), 0, 3)
+        self._layout.addWidget(QLabel("Align to MOI", alignment=Qt.AlignmentFlag.AlignCenter), 0, 4)
+        self._layout.addWidget(QLabel("Select molecule", alignment=Qt.AlignmentFlag.AlignCenter), 0, 5)
+
         self._fields = []
         for i, mol_name in enumerate(unique_molecules):
-            self._layout.addWidget(QLabel(mol_name), i, 0)
+            self._layout.addWidget(QLabel(mol_name), i + 1, 0)
             index_elements = [
                 str(x) for x in range(len(self.mol_dict[mol_name]["atom_indices"]))
             ]
 
-            label = QLabel("Anchor 0:")
-            label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            self._layout.addWidget(label, i, 1)
             box_0 = QComboBox(self._base)
             box_0.setEditable(False)
             box_0.addItems(["COM"] + index_elements)
             box_0.setCurrentText("COM")
             box_0.setToolTip(self._anchor_tooltip)
             box_0.currentTextChanged.connect(self.updateValue)
-            self._layout.addWidget(box_0, i, 2)
+            self._layout.addWidget(box_0, i + 1, 1)
 
-            label = QLabel("Anchor 1:")
-            label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            self._layout.addWidget(label, i, 3)
             box_1 = QComboBox(self._base)
             box_1.setEditable(False)
             box_1.addItems(index_elements)
             box_1.setCurrentText("0")
             box_1.setToolTip(self._anchor_tooltip)
             box_1.currentTextChanged.connect(self.updateValue)
-            self._layout.addWidget(box_1, i, 4)
+            self._layout.addWidget(box_1, i + 1, 2)
 
-            label = QLabel("Anchor 2:")
-            label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            self._layout.addWidget(label, i, 5)
             box_2 = QComboBox(self._base)
             box_2.setEditable(False)
             box_2.addItems(index_elements)
             box_2.setCurrentText("1")
             box_2.setToolTip(self._anchor_tooltip)
             box_2.currentTextChanged.connect(self.updateValue)
-            self._layout.addWidget(box_2, i, 6)
+            self._layout.addWidget(box_2, i + 1, 3)
 
-            label = QLabel("Align to MOI:")
-            label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            self._layout.addWidget(label, i, 7)
-            check = QCheckBox(self._base)
-            check.setTristate(False)
-            check.setToolTip(self._moi_tooltip)
-            check.stateChanged.connect(self.updateValue)
-            self._layout.addWidget(check, i, 8)
+            check_0 = QCheckBox(self._base)
+            check_0.setChecked(True)
+            check_0.setToolTip(self._moi_tooltip)
+            check_0.stateChanged.connect(self.updateValue)
+            self._layout.addWidget(check_0, i + 1, 4, alignment=Qt.AlignmentFlag.AlignCenter)
 
-            self._fields.append([box_0, box_1, box_2, check])
+            check_1 = QCheckBox(self._base)
+            check_1.setChecked(True)
+            check_1.setToolTip(self._selection_tooltip)
+            check_1.stateChanged.connect(self.updateValue)
+            self._layout.addWidget(check_1, i + 1, 5, alignment=Qt.AlignmentFlag.AlignCenter)
+
+            button = QPushButton(self._base)
+            button.setText("Preview molecule")
+            self._layout.addWidget(button, i + 1, 6)
+
+            self._fields.append([mol_name, box_0, box_1, box_2, check_0, check_1])
 
         self.updateValue()
 
@@ -129,6 +134,9 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
             "The first and last axis will be aligned to the "
             "MOI axes with the largest and smallest MOI."
         )
+        self._selection_tooltip = (
+            "Run calculation with this molecule."
+        )
 
     def configure_using_default(self):
         """Do nothing in the case of this widget."""
@@ -136,13 +144,15 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
     def get_widget_value(self):
         results = []
         for field in self._fields:
-            box_0, box_1, box_2, check = field
-            results.append(
-                (
-                    box_0.currentText(),
-                    box_1.currentText(),
-                    box_2.currentText(),
-                    check.isChecked(),
+            mol_name, box_0, box_1, box_2, check_0, check_1 = field
+            if check_1.isChecked():
+                results.append(
+                    (
+                        mol_name,
+                        box_0.currentText(),
+                        box_1.currentText(),
+                        box_2.currentText(),
+                        check_0.isChecked(),
+                    )
                 )
-            )
         return results

@@ -57,6 +57,8 @@ class AxisFrameSelectionConfigurator(IConfigurator):
             )
             return
 
+        self["molecules"] = {}
+
         if values is None:
             # default is to set the molecular axis to have axis frame
             # defined using the COM and atoms 0 and 1 as anchors
@@ -65,14 +67,16 @@ class AxisFrameSelectionConfigurator(IConfigurator):
             self.error_status = "OK"
             return
 
-        if len(values) != len(molecules):
-            self.error_status = (
-                f"Incorrect number of atom index tuples. "
-                f"Trajectory contains {len(molecules)} molecule types"
-            )
+        if not isinstance(values, list | tuple):
+            self.error_status = "Invalid input type."
+            return
 
-        for value, molecule in zip(values, molecules, strict=True):
-            if len(value) != 4:
+        if len(values) == 0:
+            self.error_status = "No molecules selected."
+            return
+
+        for value in values:
+            if len(value) != 5:
                 self.error_status = (
                     "Unexpected number of elements. Requires three atom indexes "
                     "or the COM and two indexes to define molecular axis frame. "
@@ -81,10 +85,11 @@ class AxisFrameSelectionConfigurator(IConfigurator):
                 )
                 return
 
+            molecule = value[0]
             n_atms = len(chemical_system.clusters[molecule][0])
 
             vals = []
-            for i, idx in enumerate(value[:3]):
+            for i, idx in enumerate(value[1:4]):
                 try:
                     j = int(idx)
                     if j < 0 or j >= n_atms:
@@ -106,7 +111,7 @@ class AxisFrameSelectionConfigurator(IConfigurator):
                 self.error_status = f"Anchors for molecule {molecule} are not unique."
                 return
 
-            flag = value[3].lower() if isinstance(value[3], str) else value[3]
+            flag = value[4].lower() if isinstance(value[4], str) else value[4]
             if flag not in BOOL_MAPPING:
                 self.error_status = (
                     "MOI alignment flag not recognised as a true/false value."
@@ -115,6 +120,6 @@ class AxisFrameSelectionConfigurator(IConfigurator):
             else:
                 vals.append(BOOL_MAPPING[flag])
 
-            self[molecule] = vals
+            self["molecules"][molecule] = vals
 
         self.error_status = "OK"
