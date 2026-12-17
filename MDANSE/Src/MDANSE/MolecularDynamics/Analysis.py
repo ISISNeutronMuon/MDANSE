@@ -70,7 +70,7 @@ def mean_square_displacement_many(coords: FloatArray, n_configs: int) -> FloatAr
     rtr0 = scipy_correlate_2D(coords, coords, n_frames, n_configs, sum_axis=2)
     # correlate the squares
     r2t = scipy_correlate_2D(r2, window, n_frames, n_configs, sum_axis=2)
-    return (r2t[0, :] + r2t - 2 * rtr0).real
+    return r2t[0, :] + r2t - 2 * rtr0
 
 
 def mean_square_fluctuation(
