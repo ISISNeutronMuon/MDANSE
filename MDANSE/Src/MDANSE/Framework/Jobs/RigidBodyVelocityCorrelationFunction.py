@@ -240,10 +240,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         anchor_0, anchor_1, anchor_2, moi = self.axis_config["molecules"][mol_name]
         mole_int_0 = r_int[0]
 
-        if anchor_0 == "COM":
-            anchor_0 = np.zeros(3)
-        else:
-            anchor_0 = mole_int_0[anchor_0]
+        anchor_0 = np.zeros(3) if anchor_0 == "COM" else mole_int_0[anchor_0]
         anchor_1 = mole_int_0[anchor_1]
         anchor_2 = mole_int_0[anchor_2]
 
@@ -257,7 +254,7 @@ class RigidBodyVelocityCorrelationFunction(IJob):
 
         if moi:
             moi = moment_of_inertia(mole_int_0, np.zeros(3), masses)
-            e_vals, e_vecs = np.linalg.eigh(moi)
+            _, e_vecs = np.linalg.eigh(moi)
 
             moi_x = e_vecs[:, 2]
             moi_z = e_vecs[:, 0]
