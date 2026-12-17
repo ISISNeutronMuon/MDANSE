@@ -330,7 +330,7 @@ class Heatmap(Plotter):
         AxesImage
             Each image in dataset.
         """
-        yield from [x for x in axis.collections if isinstance(x, QuadMesh)]
+        yield from (x for x in axis.collections if isinstance(x, QuadMesh))
 
     def _plot_single(
         self,
