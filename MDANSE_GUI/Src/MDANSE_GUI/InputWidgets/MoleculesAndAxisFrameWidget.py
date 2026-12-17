@@ -162,6 +162,7 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
     def button_clicked(self, button_id):
         """Open a window that shows a preview of molecule."""
         selected_name = self._fields[button_id][0]
+        molecule_changed = self.selected_name != selected_name
 
         if self.window is None:
             self.selected_name = selected_name
@@ -173,15 +174,17 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
                 self.atom_database,
             )
 
-        if self.selected_name != selected_name:
+        if molecule_changed:
             self.selected_name = selected_name
             self.selected_mol = self.mol_dict[selected_name]
             self.window.set_molecule(self.selected_mol, selected_name)
 
-        if not self.window.isVisible():
-            self.window.show()
-        else:
+        if not molecule_changed and self.window.isVisible():
+            self.window.close()
+        elif molecule_changed and self.window.isVisible():
             self.window.raise_()
+        else:
+            self.window.show()
 
     def configure_using_default(self):
         """Do nothing in the case of this widget."""
