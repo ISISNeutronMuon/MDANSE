@@ -16,9 +16,10 @@
 from __future__ import annotations
 
 import numpy as np
-from qtpy.QtCore import Qt
-from qtpy.QtWidgets import QCheckBox, QComboBox, QLabel, QPushButton
+from qtpy.QtCore import Qt, Slot
+from qtpy.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QLabel, QPushButton
 
+from MDANSE_GUI.InputWidgets.MoleculePreviewWidget import MoleculePreviewWidget
 from MDANSE_GUI.InputWidgets.WidgetBase import WidgetBase
 
 
@@ -32,6 +33,7 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
         trajectory = traj_config["instance"]
         unique_molecules = trajectory.chemical_system.unique_molecules()
         traj_bond_list = trajectory.chemical_system._bonds
+        self.atom_database = trajectory
 
         self.default_labels()
 
@@ -76,6 +78,7 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
             QLabel("Select molecule", alignment=Qt.AlignmentFlag.AlignCenter), 0, 5
         )
 
+        self.button_group = QButtonGroup(self._base)
         self._fields = []
         for i, mol_name in enumerate(unique_molecules):
             self._layout.addWidget(QLabel(mol_name), i + 1, 0)
@@ -124,12 +127,17 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
             )
 
             button = QPushButton(self._base)
+            self.button_group.addButton(button, id=i)
             button.setText("Preview molecule")
             self._layout.addWidget(button, i + 1, 6)
 
             self._fields.append([mol_name, box_0, box_1, box_2, check_0, check_1])
 
+        self.button_group.idClicked.connect(self.button_clicked)
         self.updateValue()
+        self.window = None
+        self.selected_name = None
+        self.selected_mol = None
 
     def default_labels(self):
         """Each Widget should have a default tooltip and label,
@@ -149,6 +157,31 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
             "MOI axes with the largest and smallest MOI."
         )
         self._selection_tooltip = "Run calculation with this molecule."
+
+    @Slot(int)
+    def button_clicked(self, button_id):
+        """Open a window that shows a preview of molecule."""
+        selected_name = self._fields[button_id][0]
+
+        if self.window is None:
+            self.selected_name = selected_name
+            self.selected_mol = self.mol_dict[self.selected_name]
+            self.window = MoleculePreviewWidget(
+                self._base,
+                self.selected_mol,
+                self.selected_name,
+                self.atom_database,
+            )
+
+        if self.selected_name != selected_name:
+            self.selected_name = selected_name
+            self.selected_mol = self.mol_dict[selected_name]
+            self.window.set_molecule(self.selected_mol, selected_name)
+
+        if not self.window.isVisible():
+            self.window.show()
+        else:
+            self.window.raise_()
 
     def configure_using_default(self):
         """Do nothing in the case of this widget."""

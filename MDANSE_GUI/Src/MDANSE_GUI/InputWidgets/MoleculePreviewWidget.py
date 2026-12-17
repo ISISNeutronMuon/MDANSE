@@ -109,9 +109,18 @@ class MoleculePreviewWidget(QDialog):
         allchem.Compute2DCoords(submolecule)
         return submolecule
 
+    def set_molecule(self, molecule_information: dict, molecule_name: str):
+        """Display a different molecule in the existing window."""
+        self.mol_info = molecule_information
+        self.mol_name = molecule_name
+        self.update_text_label()
+        self.show_formula()
+
     def show_formula(self):
         """Draw the molecule."""
         submolecule = self.prepare_rdkit_molecule()
+        if submolecule is None:
+            return
         draw_options = draw.MolDrawOptions()
         draw_options.addAtomIndices = True
         pil_image = draw.MolToImage(submolecule, size=(600, 600), options=draw_options)
