@@ -491,8 +491,11 @@ class PatternSelection(BasicSelectionWidget):
             "phosphate": "[#15X4](~[#8])(~[#8])(~[#8])~[#8]",
             "sulphate": "[#16X4](~[#8])(~[#8])(~[#8])~[#8]",
             "thiol": "[#16X2H1][H]",
-            "unfused benzene": "[cR1r6]([H]).[cR1r6]",
+            "unfused benzene": "[$([cR1]1[cR1][cR1][cR1][cR1][cR1]1),$([#1][cR1]1[cR1][cR1][cR1][cR1][cR1]1)]",
             "water": "[OX2H2]([H])[H]",
+            "aldehyde": "[CX3H1](=O)[H]",
+            "nitrile": "[NX1]#[CX2]",
+            "nitro": "[$([NX3]([!#8])(=O)=O),$([NX3+]([!#8])(=O)[O-])](~O)~O",
         }
         super().__init__(parent, widget_label=widget_label)
 

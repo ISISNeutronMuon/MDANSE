@@ -300,6 +300,10 @@ class ChemicalSystem:
                         mol_bond.GetBeginAtom().SetIsAromatic(True)
                         mol_bond.GetEndAtom().SetIsAromatic(True)
 
+                for i, j in mapping.items():
+                    charge = submolecule.GetAtomWithIdx(j).GetFormalCharge()
+                    self.rdkit_mol.GetAtomWithIdx(i).SetFormalCharge(charge)
+
     def rdkit_detect_rings(self):
         """Determine ring information for the rdkit_mol.
 
