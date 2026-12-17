@@ -119,8 +119,6 @@ class MoleculePreviewWidget(QDialog):
     def show_formula(self):
         """Draw the molecule."""
         submolecule = self.prepare_rdkit_molecule()
-        if submolecule is None:
-            return
         draw_options = draw.MolDrawOptions()
         draw_options.addAtomIndices = True
         pil_image = draw.MolToImage(submolecule, size=(600, 600), options=draw_options)
