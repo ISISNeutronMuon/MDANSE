@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+import itertools as it
 
 import numpy as np
 from scipy import fft
@@ -28,6 +29,19 @@ if TYPE_CHECKING:
 
 class AnalysisError(Exception):
     pass
+
+
+def scipy_cross_correlate(series, n_configs, n_frames):
+    fast_len = fft.next_fast_len(series.shape[0])
+    v = fft.rfft(series, n=fast_len, axis=0)
+    w = fft.rfft(series[:n_configs], n=fast_len, axis=0)
+    cfs = []
+    for i, j in it.combinations_with_replacement(range(series.shape[-1]), 2):
+        cfs.append(
+            fft.irfft(v[..., i] * w[..., j].conj(), n=fast_len, axis=0)[:n_frames]
+            / n_configs
+        )
+    return cfs
 
 
 def scipy_correlate_2D(

@@ -19,10 +19,9 @@ import itertools as it
 from collections import Counter
 
 import numpy as np
+from scipy import fft
 
-from MDANSE.Framework.Jobs.CartesianCorrelationFunction import (
-    calculate_correlation_function,
-)
+from MDANSE.MolecularDynamics.Analysis import scipy_cross_correlate
 from MDANSE.Framework.Jobs.IJob import IJob
 from MDANSE.Mathematics.Geometry import moment_of_inertia
 from MDANSE.Mathematics.Signal import differentiate
@@ -71,6 +70,26 @@ def rotation_matrix(q):
     rot[:, 2, 1] = 2 * (q0 * q1 + q2 * q3)
     rot[:, 2, 2] = q0**2 + q3**2 - q1**2 - q2**2
     return rot
+
+
+def msd_cross_terms(coords, n_configs, n_frames):
+    fast_len = fft.next_fast_len(coords.shape[0])
+
+    u = fft.rfft(coords, n=fast_len, axis=0)
+    v = fft.rfft(coords[:n_configs], n=fast_len, axis=0)
+    w = fft.rfft(np.ones(n_configs), n=fast_len)
+
+    msds = []
+    for i, j in it.combinations_with_replacement(range(coords.shape[-1]), 2):
+        xty0 = fft.irfft(u[:, i] * v[:, j].conj(), n=fast_len, axis=0)[:n_frames] / n_configs
+        ytx0 = fft.irfft(u[:, j] * v[:, i].conj(), n=fast_len, axis=0)[:n_frames] / n_configs
+        uv = fft.rfft(coords[:, i] * coords[:, j], n=fast_len, axis=0)
+        xtyt = fft.irfft(uv * w.conj(), n=fast_len, axis=0)[:n_frames] / n_configs
+        msds.append(xtyt[0] + xtyt - xty0 - ytx0)
+
+    return msds
+
+
 
 
 @IJob.register("RigidBodyVelocityCorrelationFunction")
@@ -155,22 +174,22 @@ class RigidBodyVelocityCorrelationFunction(IJob):
             units="ps",
         )
 
-        self._cf_components = [("vv", "com_iso"), ("ww", "ang_iso")]
+        self._components = [("tt", "com_iso"), ("rr", "ang_iso")]
         for (a, i), (b, j) in it.combinations_with_replacement(
-            [("v", "x"), ("v", "y"), ("v", "z"), ("w", "x"), ("w", "y"), ("w", "z")], 2
+            [("t", "x"), ("t", "y"), ("t", "z"), ("r", "x"), ("r", "y"), ("r", "z")], 2
         ):
-            self._cf_components.append((f"{a}{b}", f"{i}{j}"))
+            self._components.append((f"{a}{b}", f"{i}{j}"))
 
         for mol_name in self.n_molecules:
-            for i, j in self._cf_components:
-                if i == "vv":
+            for i, j in self._components:
+                if i == "tt":
                     units = "nm2/ps2"
-                elif i == "vw":
-                    units = "nm/ps2"
+                elif i == "tr":
+                    units = "nm rad/ps2"
                 else:
-                    units = "1/ps2"
+                    units = "rad2/ps2"
                 self._outputData.add(
-                    f"rbvcf/{mol_name}/lab/{i}/{j}",
+                    f"rbvcf/{mol_name}/vcf/lab/{i}/{j}",
                     "LineOutputVariable",
                     (self.configuration["frames"]["n_frames"],),
                     axis="rbvcf/axes/time",
@@ -178,7 +197,28 @@ class RigidBodyVelocityCorrelationFunction(IJob):
                     main_result=j == "com_iso",
                 )
                 self._outputData.add(
-                    f"rbvcf/{mol_name}/mol/{i}/{j}",
+                    f"rbvcf/{mol_name}/vcf/mol/{i}/{j}",
+                    "LineOutputVariable",
+                    (self.configuration["frames"]["n_frames"],),
+                    axis="rbvcf/axes/time",
+                    units=units,
+                )
+                if i == "tt":
+                    units = "nm2"
+                elif i == "tr":
+                    units = "nm rad"
+                else:
+                    units = "rad2"
+                self._outputData.add(
+                    f"rbvcf/{mol_name}/msd/lab/{i}/{j}",
+                    "LineOutputVariable",
+                    (self.configuration["frames"]["n_frames"],),
+                    axis="rbvcf/axes/time",
+                    units=units,
+                    main_result=j == "com_iso",
+                )
+                self._outputData.add(
+                    f"rbvcf/{mol_name}/msd/mol/{i}/{j}",
                     "LineOutputVariable",
                     (self.configuration["frames"]["n_frames"],),
                     axis="rbvcf/axes/time",
@@ -364,54 +404,67 @@ class RigidBodyVelocityCorrelationFunction(IJob):
         q_mat[:, 2, 2] = -2 * quat[:, 1]
         v_ang_mol = np.einsum("tij,tj->ti", q_mat, v_quat) @ axis_frame.T
 
-        vcf_lab = calculate_correlation_function(
-            np.concatenate((v_com_lab, v_ang_lab), axis=-1),
+        v_lab = np.concatenate((v_com_lab, v_ang_lab), axis=-1)
+        vcf_lab = scipy_cross_correlate(
+            v_lab,
             self.n_configs,
             self.n_frames,
         )
-        vcf_mol = calculate_correlation_function(
-            np.concatenate((v_com_mol, v_ang_mol), axis=-1),
+        v_mol = np.concatenate((v_com_mol, v_ang_mol), axis=-1)
+        vcf_mol = scipy_cross_correlate(
+            v_mol,
             self.n_configs,
             self.n_frames,
         )
 
-        return index, (vcf_lab, vcf_mol, mol_name)
+        r_com_mol = np.einsum("tij,ti->tj", rot_mat, r_com_lab) @ axis_frame.T
+        msd_lab = msd_cross_terms(r_com_lab, self.n_configs, self.n_frames)
+        msd_mol = msd_cross_terms(r_com_mol, self.n_configs, self.n_frames)
+
+        return index, (vcf_lab, vcf_mol, msd_lab, msd_mol, mol_name)
 
     def combine(self, index: int, x: tuple):
-        vcf_lab, vcf_mol, mol_name = x
+        vcf_lab, vcf_mol, msd_lab, msd_mol, mol_name = x
         n_molecules = self.n_molecules[mol_name]
 
-        self._outputData[f"rbvcf/{mol_name}/lab/vv/com_iso"] += (
+        self._outputData[f"rbvcf/{mol_name}/vcf/lab/tt/com_iso"] += (
             vcf_lab[0] + vcf_lab[6] + vcf_lab[11]
         ) / (3 * n_molecules)
-        self._outputData[f"rbvcf/{mol_name}/lab/ww/ang_iso"] += (
+        self._outputData[f"rbvcf/{mol_name}/vcf/lab/rr/ang_iso"] += (
             vcf_lab[15] + vcf_lab[18] + vcf_lab[20]
         ) / (3 * n_molecules)
 
-        self._outputData[f"rbvcf/{mol_name}/mol/vv/com_iso"] += (
+        self._outputData[f"rbvcf/{mol_name}/vcf/mol/tt/com_iso"] += (
             vcf_mol[0] + vcf_mol[6] + vcf_mol[11]
         ) / (3 * n_molecules)
-        self._outputData[f"rbvcf/{mol_name}/mol/ww/ang_iso"] += (
+        self._outputData[f"rbvcf/{mol_name}/vcf/mol/rr/ang_iso"] += (
             vcf_mol[15] + vcf_mol[18] + vcf_mol[20]
+        ) / (3 * n_molecules)
+
+        self._outputData[f"rbvcf/{mol_name}/msd/lab/tt/com_iso"] += (
+            msd_lab[0] + msd_lab[3] + msd_lab[5]
+        ) / (3 * n_molecules)
+        self._outputData[f"rbvcf/{mol_name}/msd/mol/tt/com_iso"] += (
+            msd_mol[0] + msd_mol[3] + msd_mol[5]
         ) / (3 * n_molecules)
 
         for i, ((a, j), (b, k)) in enumerate(
             it.combinations_with_replacement(
                 [
-                    ("v", "x"),
-                    ("v", "y"),
-                    ("v", "z"),
-                    ("w", "x"),
-                    ("w", "y"),
-                    ("w", "z"),
+                    ("t", "x"),
+                    ("t", "y"),
+                    ("t", "z"),
+                    ("r", "x"),
+                    ("r", "y"),
+                    ("r", "z"),
                 ],
                 2,
             )
         ):
-            self._outputData[f"rbvcf/{mol_name}/lab/{a}{b}/{j}{k}"] += (
+            self._outputData[f"rbvcf/{mol_name}/vcf/lab/{a}{b}/{j}{k}"] += (
                 vcf_lab[i] / n_molecules
             )
-            self._outputData[f"rbvcf/{mol_name}/mol/{a}{b}/{j}{k}"] += (
+            self._outputData[f"rbvcf/{mol_name}/vcf/mol/{a}{b}/{j}{k}"] += (
                 vcf_mol[i] / n_molecules
             )
 
