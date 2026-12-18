@@ -23,15 +23,6 @@ from MDANSE.Framework.Jobs.IJob import IJob
 from MDANSE.MolecularDynamics.Configuration import padded_coordinates
 
 
-def no_exc_min(numbers: list[float]):
-    try:
-        return min(numbers)
-    except ValueError:
-        return -1
-    except TypeError:
-        return -2
-
-
 class VoronoiError(Exception):
     pass
 
@@ -41,7 +32,7 @@ class Voronoi(IJob):
     """Performs the Voronoi analysis of available volume per atom.
 
     Computes the volume of each Voronoi cell and corresponding 'neighbourhood'
-    statistics for 3d systems. Voronoi diagram and Delaunay tesselation are
+    statistics for 3d systems. Voronoi diagram and convex hull are
     used as implemented in scipy.spatial module. Replicas of atoms from
     the simulation box will be included in the calculation within
     a finite distance from the box wall (given in nm).
@@ -69,6 +60,14 @@ class Voronoi(IJob):
     settings["frames"] = (
         "FramesConfigurator",
         {"dependencies": {"trajectory": "trajectory"}},
+    )
+    settings["grouping_level"] = (
+        "GroupingLevelConfigurator",
+        {
+            "dependencies": {
+                "trajectory": "trajectory",
+            }
+        },
     )
     settings["pbc"] = (
         "BooleanConfigurator",
@@ -144,22 +143,30 @@ class Voronoi(IJob):
             units="au",
         )
 
-        self._outputData.add(
-            "voronoi/volume",
-            "SurfaceOutputVariable",
-            (self.numberOfSteps, self.nb_init_pts),
-            units="nm3",
-            axis="voronoi/axes/time|voronoi/axes/indices/all",
-            main_result=True,
-        )
+        self.index_per_element = self.trajectory.get_indices()
 
-        self._outputData.add(
-            "voronoi/neighbour_count",
-            "SurfaceOutputVariable",
-            (self.numberOfSteps, self.nb_init_pts),
-            units="au",
-            axis="voronoi/axes/time|voronoi/axes/indices/all",
-        )
+        for element_name, index_list in self.index_per_element.items():
+            self._outputData.add(
+                f"voronoi/axes/indices/{element_name}",
+                "LineOutputVariable",
+                index_list,
+                units="N/A",
+            )
+            self._outputData.add(
+                f"voronoi/volume/{element_name}",
+                "SurfaceOutputVariable",
+                (self.numberOfSteps, len(index_list)),
+                units="nm3",
+                axis=f"voronoi/axes/time|voronoi/axes/indices/{element_name}",
+                main_result=True,
+            )
+            self._outputData.add(
+                f"voronoi/neighbour_count/{element_name}",
+                "SurfaceOutputVariable",
+                (self.numberOfSteps, self.nb_init_pts),
+                units="au",
+                axis=f"voronoi/axes/time|voronoi/axes/indices/{element_name}",
+            )
 
     def run_step(self, index):
         """
@@ -222,9 +229,14 @@ class Voronoi(IJob):
         volumes = x[0]
         neighbour_count = x[1]
         self._outputData["voronoi/mean_volume"][index] = np.mean(volumes)
-        self._outputData["voronoi/volume"][index, :] = volumes
         self._outputData["voronoi/mean_neighbour_count"][:] += neighbour_count
-        self._outputData["voronoi/neighbour_count"][index, :] = neighbour_count
+        for element_name, index_list in self.index_per_element.items():
+            self._outputData[f"voronoi/volume/{element_name}"][index, :] = volumes[
+                index_list
+            ]
+            self._outputData[f"voronoi/neighbour_count/{element_name}"][index, :] = (
+                neighbour_count[index_list]
+            )
 
     def finalize(self):
         """
