@@ -92,8 +92,8 @@ def msd_cross_terms(coords, n_configs, n_frames):
 
 @IJob.register("RigidBodyDynamicsAnalysis")
 class RigidBodyDynamicsAnalysis(IJob):
-    """Calculates the rigid body velocity correlation function of a
-    system of molecules."""
+    """Calculates the rigid body velocity correlation function and means square displacement
+    for a system of molecules."""
 
     enabled = True
 
