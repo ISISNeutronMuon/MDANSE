@@ -15,23 +15,12 @@
 #
 from __future__ import annotations
 
-import math
-
 import numpy as np
-from scipy.spatial import Delaunay as scipyDelaunay
+from scipy.spatial import ConvexHull
 from scipy.spatial import Voronoi as scipyVoronoi
 
 from MDANSE.Framework.Jobs.IJob import IJob
 from MDANSE.MolecularDynamics.Configuration import padded_coordinates
-
-
-def no_exc_min(numbers: list[float]):
-    try:
-        return min(numbers)
-    except ValueError:
-        return -1
-    except TypeError:
-        return -2
 
 
 class VoronoiError(Exception):
@@ -43,7 +32,7 @@ class Voronoi(IJob):
     """Performs the Voronoi analysis of available volume per atom.
 
     Computes the volume of each Voronoi cell and corresponding 'neighbourhood'
-    statistics for 3d systems. Vornoi diagram and Delaunay tesselation are
+    statistics for 3d systems. Voronoi diagram and convex hull are
     used as implemented in scipy.spatial module. Replicas of atoms from
     the simulation box will be included in the calculation within
     a finite distance from the box wall (given in nm).
@@ -72,6 +61,14 @@ class Voronoi(IJob):
         "FramesConfigurator",
         {"dependencies": {"trajectory": "trajectory"}},
     )
+    settings["grouping_level"] = (
+        "GroupingLevelConfigurator",
+        {
+            "dependencies": {
+                "trajectory": "trajectory",
+            }
+        },
+    )
     settings["pbc"] = (
         "BooleanConfigurator",
         {
@@ -90,6 +87,7 @@ class Voronoi(IJob):
         },
     )
     settings["output_files"] = ("OutputFilesConfigurator", {})
+    settings["running_mode"] = ("RunningModeConfigurator", {})
 
     def initialize(self):
         super().initialize()
@@ -103,16 +101,15 @@ class Voronoi(IJob):
             self.configuration["frames"]["time"],
             units="ps",
         )
+        self._outputData.add(
+            "voronoi/axes/indices/all",
+            "LineOutputVariable",
+            self.trajectory.atom_indices,
+            units="N/A",
+        )
 
-        # Will store mean volume for voronoi regions.
-        self.mean_volume = np.zeros(self.numberOfSteps)
-
-        self.nb_init_pts = self.configuration["trajectory"][
-            "instance"
-        ].chemical_system.number_of_atoms
-
-        # Will store neighbourhood histogram for voronoi regions.
-        self.neighbourhood_hist = {}
+        self.nb_init_pts = len(self.trajectory.atom_indices)
+        self.valid_indices = set(range(self.nb_init_pts))
 
         first_conf = self.trajectory.configuration()
 
@@ -128,6 +125,63 @@ class Voronoi(IJob):
             ) from None
 
         self.dim = 3
+
+        self._outputData.add(
+            "voronoi/mean_volume/total",
+            "LineOutputVariable",
+            (self.numberOfSteps,),
+            units="nm3",
+            axis="voronoi/axes/time",
+            main_result=True,
+        )
+
+        self._outputData.add(
+            "voronoi/mean_neighbour_count/total",
+            "LineOutputVariable",
+            (self.nb_init_pts,),
+            axis="voronoi/axes/indices/all",
+            units="au",
+        )
+
+        self.index_per_element = self.trajectory.get_indices()
+
+        for element_name, index_list in self.index_per_element.items():
+            self._outputData.add(
+                f"voronoi/axes/indices/{element_name}",
+                "LineOutputVariable",
+                index_list,
+                units="N/A",
+            )
+            self._outputData.add(
+                f"voronoi/volume/{element_name}",
+                "SurfaceOutputVariable",
+                (self.numberOfSteps, len(index_list)),
+                units="nm3",
+                axis=f"voronoi/axes/time|voronoi/axes/indices/{element_name}",
+                main_result=True,
+            )
+            self._outputData.add(
+                f"voronoi/neighbour_count/{element_name}",
+                "SurfaceOutputVariable",
+                (self.numberOfSteps, len(index_list)),
+                units="au",
+                axis=f"voronoi/axes/time|voronoi/axes/indices/{element_name}",
+            )
+            self._outputData.add(
+                f"voronoi/mean_volume/{element_name}",
+                "LineOutputVariable",
+                (self.numberOfSteps,),
+                units="nm3",
+                axis="voronoi/axes/time",
+                main_result=True,
+            )
+            self._outputData.add(
+                f"voronoi/mean_neighbour_count/{element_name}",
+                "LineOutputVariable",
+                (len(index_list),),
+                axis=f"voronoi/axes/indices/{element_name}",
+                units="au",
+            )
 
     def run_step(self, index):
         """
@@ -152,77 +206,32 @@ class Voronoi(IJob):
         else:
             coords = conf["coordinates"]
 
-        # Computing Voronoi Diagram
-        Voronoi = scipyVoronoi(coords)
-        vertices_coords = Voronoi.vertices  # Option qhull v p
+        voronoi_results = scipyVoronoi(coords)
 
-        # Extracting valid Voronoi regions
-        points_ids = Voronoi.regions  # Option qhull v FN
-        valid_regions_points_ids = []
-        valid_region_id = []
-        region_id = -1
-        for p in Voronoi.point_region:
-            region_id += 1
-            id_list = points_ids[p]
-            if no_exc_min(id_list) >= 0:
-                valid_regions_points_ids.append(id_list)
-                valid_region_id.append(region_id)
+        valid_region_dict = {
+            point_index: voronoi_results.regions[region_index]
+            for point_index, region_index in enumerate(voronoi_results.point_region)
+            if (
+                np.all(np.array(voronoi_results.regions[region_index]) >= 0)
+                and point_index in self.valid_indices
+            )
+        }
 
-        valid_regions = {}
-        for i in range(len(valid_region_id)):
-            vrid = valid_region_id[i]
-            valid_regions[vrid] = valid_regions_points_ids[i]
+        volumes = np.zeros(self.nb_init_pts)
+        for point_index, region in valid_region_dict.items():
+            volumes[point_index] = ConvexHull(voronoi_results.vertices[region]).volume
 
-        # Extracting ridges of the valid Voronoi regions
-        input_sites = Voronoi.ridge_points  # Option qhull v Fv (part of)
-        self.max_region_id = input_sites.max()
+        region_indices, region_neighbour_count = np.unique(
+            voronoi_results.ridge_points, return_counts=True
+        )
 
-        # Calculating neighbourhood
-        neighbourhood = np.zeros((self.max_region_id + 1), dtype=np.int32)
-        for s in input_sites.ravel():
-            neighbourhood[s] += 1
+        neighbour_count = np.zeros_like(volumes)
+        for iter_ind, r_ind in enumerate(region_indices):
+            if r_ind not in valid_region_dict:
+                break
+            neighbour_count[r_ind] = region_neighbour_count[iter_ind]
 
-        # Summing into neighbourhood histogram (for valid regions only)
-        for i in range(len(neighbourhood)):
-            v = neighbourhood[i]
-            if i in valid_region_id:
-                if v not in self.neighbourhood_hist:
-                    self.neighbourhood_hist[v] = 1
-                else:
-                    self.neighbourhood_hist[v] += 1
-
-        # Delaunay Tesselation of each valid voronoi region
-        delaunay_regions_for_each_valid_voronoi_region = {}
-        for vrid, ids in list(valid_regions.items()):
-            if vrid >= self.nb_init_pts:
-                continue
-            if len(ids) == 3:
-                delaunay_regions_for_each_valid_voronoi_region[vrid] = [ids]
-                continue
-            lut = np.array(ids)
-            Delaunay = scipyDelaunay(vertices_coords[ids])
-            delaunay_regions_for_each_valid_voronoi_region[vrid] = [
-                lut[dv] for dv in Delaunay.simplices
-            ]
-
-        # Volume Computation
-        global_volumes = {}
-        for vrid, regions in list(
-            delaunay_regions_for_each_valid_voronoi_region.items()
-        ):
-            regions_volumes = []
-            for vidx in regions:
-                coords = vertices_coords[vidx]
-                delta = coords[1:, :] - coords[0, :]
-                vidx_volume = np.abs(np.linalg.det(delta)) / math.factorial(self.dim)
-                regions_volumes.append(vidx_volume)
-            global_volumes[vrid] = sum(regions_volumes)
-
-        # Mean volume of Voronoi regions
-        mean = np.array(list(global_volumes.values())).mean()
-        self.mean_volume[index] = mean
-
-        return index, None
+        return index, (volumes, neighbour_count)
 
     def combine(self, index, x):
         """
@@ -232,31 +241,33 @@ class Voronoi(IJob):
         @param x: the output of run_step method.
         @type x: no specific type.
         """
-        pass
+        volumes = x[0]
+        neighbour_count = x[1]
+        self._outputData["voronoi/mean_volume/total"][index] = np.mean(volumes)
+        self._outputData["voronoi/mean_neighbour_count/total"][:] += neighbour_count
+        for element_name, index_list in self.index_per_element.items():
+            self._outputData[f"voronoi/volume/{element_name}"][index, :] = volumes[
+                index_list
+            ]
+            self._outputData[f"voronoi/neighbour_count/{element_name}"][index, :] = (
+                neighbour_count[index_list]
+            )
+            self._outputData[f"voronoi/mean_volume/{element_name}"][index] = np.mean(
+                volumes[index_list]
+            )
+            self._outputData[f"voronoi/mean_neighbour_count/{element_name}"][:] += (
+                neighbour_count[index_list]
+            )
 
     def finalize(self):
         """
         Finalize the job.
         """
-        max_nb_neighbour = max(self.neighbourhood_hist.keys())
-        self.neighbourhood = np.zeros((max_nb_neighbour + 1), dtype=np.int32)
-        for k, v in self.neighbourhood_hist.items():
-            self.neighbourhood[k] = v
-
-        self._outputData.add(
-            "voronoi/mean_volume",
-            "LineOutputVariable",
-            self.mean_volume,
-            units="nm3",
-            main_result=True,
-        )
-
-        self._outputData.add(
-            "voronoi/neighbourhood_histogram",
-            "LineOutputVariable",
-            self.neighbourhood,
-            units="au",
-        )
+        self._outputData["voronoi/mean_neighbour_count/total"][:] /= self.numberOfSteps
+        for element_name in self.index_per_element:
+            self._outputData[f"voronoi/mean_neighbour_count/{element_name}"][:] /= (
+                self.numberOfSteps
+            )
 
         self._outputData.write(
             self.configuration["output_files"]["root"],
