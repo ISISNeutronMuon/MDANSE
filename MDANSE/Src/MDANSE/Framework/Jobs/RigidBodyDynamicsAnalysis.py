@@ -19,13 +19,12 @@ import itertools as it
 from collections import Counter
 
 import numpy as np
-from scipy import fft
 from scipy.integrate import cumulative_trapezoid
 
 from MDANSE.Framework.Jobs.IJob import IJob
 from MDANSE.Mathematics.Geometry import moment_of_inertia
 from MDANSE.Mathematics.Signal import differentiate
-from MDANSE.MolecularDynamics.Analysis import scipy_cross_correlate
+from MDANSE.MolecularDynamics.Analysis import msd_cross_terms, scipy_cross_correlate
 
 
 def quaternion_multiply(q2, q1):
@@ -71,30 +70,6 @@ def rotation_matrix(q):
     rot[:, 2, 1] = 2 * (q0 * q1 + q2 * q3)
     rot[:, 2, 2] = q0**2 + q3**2 - q1**2 - q2**2
     return rot
-
-
-def msd_cross_terms(coords, n_configs, n_frames):
-    fast_len = fft.next_fast_len(coords.shape[0])
-
-    u = fft.rfft(coords, n=fast_len, axis=0)
-    v = fft.rfft(coords[:n_configs], n=fast_len, axis=0)
-    w = fft.rfft(np.ones(n_configs), n=fast_len)
-
-    msds = []
-    for i, j in it.combinations_with_replacement(range(coords.shape[-1]), 2):
-        xty0 = (
-            fft.irfft(u[:, i] * v[:, j].conj(), n=fast_len, axis=0)[:n_frames]
-            / n_configs
-        )
-        ytx0 = (
-            fft.irfft(u[:, j] * v[:, i].conj(), n=fast_len, axis=0)[:n_frames]
-            / n_configs
-        )
-        uv = fft.rfft(coords[:, i] * coords[:, j], n=fast_len, axis=0)
-        xtyt = fft.irfft(uv * w.conj(), n=fast_len, axis=0)[:n_frames] / n_configs
-        msds.append(xtyt[0] + xtyt - xty0 - ytx0)
-
-    return msds
 
 
 @IJob.register("RigidBodyDynamicsAnalysis")
@@ -452,63 +427,34 @@ class RigidBodyDynamicsAnalysis(IJob):
         return index, (vcf_lab, vcf_mol, msd_lab, msd_mol, mol_name)
 
     def combine(self, index: int, x: tuple):
-        vcf_lab, vcf_mol, msd_lab, msd_mol, mol_name = x
+        results, mol_name = x[:4], x[4]
+        labels = ["vcf/lab", "vcf/mol", "msd/lab", "msd/mol"]
         n_molecules = self.n_molecules[mol_name]
 
-        self._outputData[f"rbda/{mol_name}/vcf/lab/tt/com_iso"] += (
-            vcf_lab[0] + vcf_lab[6] + vcf_lab[11]
-        ) / (3 * n_molecules)
-        self._outputData[f"rbda/{mol_name}/vcf/lab/rr/ang_iso"] += (
-            vcf_lab[15] + vcf_lab[18] + vcf_lab[20]
-        ) / (3 * n_molecules)
+        for result, label in zip(results, labels, strict=True):
+            self._outputData[f"rbda/{mol_name}/{label}/tt/com_iso"] += (
+                result[0] + result[6] + result[11]
+            ) / (3 * n_molecules)
+            self._outputData[f"rbda/{mol_name}/{label}/rr/ang_iso"] += (
+                result[15] + result[18] + result[20]
+            ) / (3 * n_molecules)
 
-        self._outputData[f"rbda/{mol_name}/vcf/mol/tt/com_iso"] += (
-            vcf_mol[0] + vcf_mol[6] + vcf_mol[11]
-        ) / (3 * n_molecules)
-        self._outputData[f"rbda/{mol_name}/vcf/mol/rr/ang_iso"] += (
-            vcf_mol[15] + vcf_mol[18] + vcf_mol[20]
-        ) / (3 * n_molecules)
-
-        self._outputData[f"rbda/{mol_name}/msd/lab/tt/com_iso"] += (
-            msd_lab[0] + msd_lab[6] + msd_lab[11]
-        ) / (3 * n_molecules)
-        self._outputData[f"rbda/{mol_name}/msd/lab/rr/ang_iso"] += (
-            msd_lab[15] + msd_lab[18] + msd_lab[20]
-        ) / (3 * n_molecules)
-
-        self._outputData[f"rbda/{mol_name}/msd/mol/tt/com_iso"] += (
-            msd_mol[0] + msd_mol[6] + msd_mol[11]
-        ) / (3 * n_molecules)
-
-        self._outputData[f"rbda/{mol_name}/msd/mol/rr/ang_iso"] += (
-            msd_mol[15] + msd_mol[18] + msd_mol[20]
-        ) / (3 * n_molecules)
-
-        for i, ((a, j), (b, k)) in enumerate(
-            it.combinations_with_replacement(
-                [
-                    ("t", "x"),
-                    ("t", "y"),
-                    ("t", "z"),
-                    ("r", "x"),
-                    ("r", "y"),
-                    ("r", "z"),
-                ],
-                2,
-            )
-        ):
-            self._outputData[f"rbda/{mol_name}/vcf/lab/{a}{b}/{j}{k}"] += (
-                vcf_lab[i] / n_molecules
-            )
-            self._outputData[f"rbda/{mol_name}/vcf/mol/{a}{b}/{j}{k}"] += (
-                vcf_mol[i] / n_molecules
-            )
-            self._outputData[f"rbda/{mol_name}/msd/lab/{a}{b}/{j}{k}"] += (
-                msd_lab[i] / n_molecules
-            )
-            self._outputData[f"rbda/{mol_name}/msd/mol/{a}{b}/{j}{k}"] += (
-                msd_mol[i] / n_molecules
-            )
+            for i, ((a, j), (b, k)) in enumerate(
+                it.combinations_with_replacement(
+                    [
+                        ("t", "x"),
+                        ("t", "y"),
+                        ("t", "z"),
+                        ("r", "x"),
+                        ("r", "y"),
+                        ("r", "z"),
+                    ],
+                    2,
+                )
+            ):
+                self._outputData[f"rbda/{mol_name}/{label}/{a}{b}/{j}{k}"] += (
+                    result[i] / n_molecules
+                )
 
     def finalize(self):
         self._outputData.write(

@@ -44,6 +44,30 @@ def scipy_cross_correlate(series, n_configs, n_frames):
     return cfs
 
 
+def msd_cross_terms(coords, n_configs, n_frames):
+    fast_len = fft.next_fast_len(coords.shape[0])
+
+    u = fft.rfft(coords, n=fast_len, axis=0)
+    v = fft.rfft(coords[:n_configs], n=fast_len, axis=0)
+    w = fft.rfft(np.ones(n_configs), n=fast_len)
+
+    msds = []
+    for i, j in it.combinations_with_replacement(range(coords.shape[-1]), 2):
+        xty0 = (
+            fft.irfft(u[:, i] * v[:, j].conj(), n=fast_len, axis=0)[:n_frames]
+            / n_configs
+        )
+        ytx0 = (
+            fft.irfft(u[:, j] * v[:, i].conj(), n=fast_len, axis=0)[:n_frames]
+            / n_configs
+        )
+        uv = fft.rfft(coords[:, i] * coords[:, j], n=fast_len, axis=0)
+        xtyt = fft.irfft(uv * w.conj(), n=fast_len, axis=0)[:n_frames] / n_configs
+        msds.append(xtyt[0] + xtyt - xty0 - ytx0)
+
+    return msds
+
+
 def scipy_correlate_2D(
     input_array_1: FloatArray,
     input_array_2: FloatArray,
