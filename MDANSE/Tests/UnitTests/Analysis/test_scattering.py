@@ -508,3 +508,40 @@ def test_ssf3d(generate_benchmarks, tmp_path, traj_info):
         startswith=True,
         compare_axis=True,
     )
+
+
+def test_dcsf_selection_discards_atoms(tmp_path, qvector_grid):
+    traj_info = ("short_traj", short_traj)
+    temp_name = tmp_path / "output"
+
+    results = []
+    for selection in ['{"0": {"function_name": "select_all", "operation_type": "union"},'
+    '                   "1": {"function_name": "select_dummy", "operation_type": "difference"},'
+    '                   "2": {"function_name": "select_atoms", "index_list": [158, 167], "operation_type": "intersection"}'
+    '}',
+                      '{"0": {"function_name": "select_all", "operation_type": "union"},'
+                      ' "1": {"function_name": "select_dummy", "operation_type": "difference"},'
+                      ' "2": {"function_name": "select_atoms", "index_list": [158, 167, 94, 351], "operation_type": "intersection"}'
+                      '}']:
+        parameters = {
+            "atom_selection": selection,
+            "atom_transmutation": None,
+            "frames": (0, 10, 1, 5),
+            "instrument_resolution": ("Ideal", {}),
+            "output_files": (temp_name, ["FileInMemory"], "INFO"),
+            "q_vectors": qvector_grid,
+            "running_mode": ("single-core",),
+            "trajectory": traj_info[1],
+            "weights": "b_coherent",
+        }
+
+        dcsf = IJob.create("DynamicCoherentStructureFactor")
+        dcsf.run(parameters, status=True)
+        results.append(dcsf.results["/dcsf/s(q,f)/total"])
+
+    two_atom_total_signal = np.sum(results[0])
+    four_atom_total_signal = np.sum(results[1])
+    print(two_atom_total_signal, four_atom_total_signal)
+
+    assert four_atom_total_signal/two_atom_total_signal > 1.15
+
