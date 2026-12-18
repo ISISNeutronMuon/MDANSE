@@ -133,6 +133,7 @@ widget_lookup = {  # these all come from MDANSE_GUI.InputWidgets
     "MDTrajTrajectoryFileConfigurator": MultiInputFileWidget,
     "MDTrajTopologyFileConfigurator": MDTrajTopologyFileWidget,
     "ExtXYZColumnMapConfigurator": ExtXYZColumnWidget,
+    "MemoryConfigurator": IntegerWidget,
 }
 
 

@@ -251,6 +251,45 @@ def group_atom_indices(
     )
 
 
+def group_atom_indices_precalculated(
+    traj_instance: Trajectory,
+    n_frames: int,
+    *,
+    n_proc: int = 1,
+    max_group_size: int = 1,
+) -> list[set[int]]:
+    """Create groups of atom indices coaligned with the chunk size in the input file.
+
+    This function is meant to group indices so that a single process loads data
+    from a single chunk per frame. Additionally, indices will be split into smaller
+    sets if a process is expected to use more memory than the specified limits, or
+    if there are less index sets than there are worker processes.
+
+    Parameters
+    ----------
+    traj_instance : Trajectory
+        The input trajectory.
+    n_frames : int
+        Total number of frames in the current selection.
+    n_proc : int, optional
+        Number of CPU cores to be used, by default 1
+    max_group_size : int, optional
+        Upper limit for number of atoms in a group, by default 1
+
+    Returns
+    -------
+    list[set[int]]
+        List of atom index sets, each set to be processed by a single run_step.
+    """
+    selected_indices = set(traj_instance.atom_indices)
+    total_dimensions = (n_frames, traj_instance.variable("position").shape[1])
+    chunk_size = traj_instance.chunk_size(array_name="position")
+    min_group_count = min(n_proc, len(selected_indices))
+    return split_selected_atoms(
+        selected_indices, chunk_size, total_dimensions, max_group_size, min_group_count
+    )
+
+
 def split_index_sets(index_sets: list[set[int]], max_size: int) -> list[set[int]]:
     """Check the size of each atom index set and split those exceeding the size limit.
 
