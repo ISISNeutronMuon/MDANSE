@@ -66,8 +66,8 @@ from .RadiusOfGyration import RadiusOfGyration as RadiusOfGyration
 from .ReorientationalTimeCorrelationFunction import (
     ReorientationalTimeCorrelationFunction as ReorientationalTimeCorrelationFunction,
 )
-from .RigidBodyVelocityCorrelationFunction import (
-    RigidBodyVelocityCorrelationFunction as RigidBodyVelocityCorrelationFunction,
+from .RigidBodyDynamicsAnalysis import (
+    RigidBodyDynamicsAnalysis as RigidBodyDynamicsAnalysis,
 )
 from .RootMeanSquareDeviation import RootMeanSquareDeviation as RootMeanSquareDeviation
 from .RootMeanSquareFluctuation import (

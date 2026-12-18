@@ -90,10 +90,8 @@ def msd_cross_terms(coords, n_configs, n_frames):
     return msds
 
 
-
-
-@IJob.register("RigidBodyVelocityCorrelationFunction")
-class RigidBodyVelocityCorrelationFunction(IJob):
+@IJob.register("RigidBodyDynamicsAnalysis")
+class RigidBodyDynamicsAnalysis(IJob):
     """Calculates the rigid body velocity correlation function of a
     system of molecules."""
 
