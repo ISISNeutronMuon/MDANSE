@@ -371,6 +371,7 @@ class SelectionHelper(QDialog):
         self.selection_model.gui_selection_finalised.connect(
             self.disable_gui_selection_buttons
         )
+        self.selection_model.modelReset.connect(self.recalculate_selection)
 
         self.view_3d = View3D(self.mol_view)
         self.view_3d.update_panel(traj_data)
@@ -658,7 +659,6 @@ class SelectionHelper(QDialog):
     def reset(self) -> None:
         """Reset the helper to the default state."""
         self.selection_model.reset()
-        self.recalculate_selection()
 
 
 class AtomSelectionWidget(WidgetBase):
@@ -812,3 +812,12 @@ class AtomSelectionWidget(WidgetBase):
 
         """
         return self.selection_model.current_steps()
+
+    def set_value_manually(self, new_input: str):
+        if new_input:
+            self.selection_model.create_from_string(new_input)
+        else:
+            LOG.info(
+                "AtomSelectionWidget.set_value_manually received an empty string and will use a default selection."
+            )
+            self.selection_model.reset()
