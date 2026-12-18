@@ -18,13 +18,12 @@ from __future__ import annotations
 import abc
 import itertools as it
 
-from scipy import fft
-
 from MDANSE.Framework.AtomGrouping.grouping import (
     add_grouped_totals,
 )
 from MDANSE.Framework.Jobs.IJob import IJob
 from MDANSE.Mathematics.Arithmetic import assign_weights, get_weights, weighted_sum
+from MDANSE.MolecularDynamics.Analysis import scipy_cross_correlate
 from MDANSE.MolecularDynamics.TrajectoryUtils import group_atom_indices
 
 
@@ -158,19 +157,9 @@ class CartesianCorrelationFunction(IJob):
 
     def run_step(self, index):
         series = self.get_series(index)
-
-        u_x = series[:, :, 0]
-        u_y = series[:, :, 1]
-        u_z = series[:, :, 2]
-
-        n_configs = self.configuration["frames"]["n_configs"]
-        cfs = []
-        for u_i, u_j in it.combinations_with_replacement([u_x, u_y, u_z], 2):
-            fast_len = fft.next_fast_len(len(u_i))
-            v = fft.fft(u_i, n=fast_len, axis=0)
-            w = fft.fft(u_j[:n_configs], n=fast_len, axis=0)
-            single_corr = fft.ifft(v * w.conj(), axis=0)[: self.n_frames] / n_configs
-            cfs.append(single_corr.real)
+        cfs = scipy_cross_correlate(
+            series, self.configuration["frames"]["n_configs"], self.n_frames
+        )
         return index, cfs
 
     def combine(self, step_index, cfs):

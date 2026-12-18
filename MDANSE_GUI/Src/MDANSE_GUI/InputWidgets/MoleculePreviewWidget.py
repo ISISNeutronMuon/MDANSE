@@ -21,7 +21,7 @@ import rdkit.Chem as chem
 import rdkit.Chem.AllChem as allchem
 import rdkit.Chem.Draw as draw
 from PIL.ImageQt import ImageQt
-from qtpy.QtCore import QObject
+from qtpy.QtCore import QObject, Qt
 from qtpy.QtGui import QFont, QPixmap
 from qtpy.QtWidgets import QDialog, QLabel, QVBoxLayout
 
@@ -67,6 +67,7 @@ class MoleculePreviewWidget(QDialog):
         self.mol_info = molecule_information
         self.atom_database = atom_database
         self.image_label = QLabel(self)
+        self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.text_label = QLabel(self)
         font = QFont("Arial", 12)
         self.text_label.setFont(font)
@@ -108,6 +109,13 @@ class MoleculePreviewWidget(QDialog):
             submolecule.AddBond(i, j, bond_type)
         allchem.Compute2DCoords(submolecule)
         return submolecule
+
+    def set_molecule(self, molecule_information: dict, molecule_name: str):
+        """Display a different molecule in the existing window."""
+        self.mol_info = molecule_information
+        self.mol_name = molecule_name
+        self.update_text_label()
+        self.show_formula()
 
     def show_formula(self):
         """Draw the molecule."""

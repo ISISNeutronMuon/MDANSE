@@ -25,6 +25,9 @@ from .AtomSelectionConfigurator import (
 from .AtomTransmutationConfigurator import (
     AtomTransmutationConfigurator as AtomTransmutationConfigurator,
 )
+from .AxisFrameSelectionConfigurator import (
+    AxisFrameSelectionConfigurator as AxisFrameSelectionConfigurator,
+)
 from .AxisSelectionConfigurator import (
     AxisSelectionConfigurator as AxisSelectionConfigurator,
 )
