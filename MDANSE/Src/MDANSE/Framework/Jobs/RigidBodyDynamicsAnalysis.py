@@ -22,10 +22,10 @@ import numpy as np
 from scipy import fft
 from scipy.integrate import cumulative_trapezoid
 
-from MDANSE.MolecularDynamics.Analysis import scipy_cross_correlate
 from MDANSE.Framework.Jobs.IJob import IJob
 from MDANSE.Mathematics.Geometry import moment_of_inertia
 from MDANSE.Mathematics.Signal import differentiate
+from MDANSE.MolecularDynamics.Analysis import scipy_cross_correlate
 
 
 def quaternion_multiply(q2, q1):
@@ -173,7 +173,7 @@ class RigidBodyDynamicsAnalysis(IJob):
         self.n_configs = self.configuration["frames"]["n_configs"]
 
         self._outputData.add(
-            "rbvcf/axes/time",
+            "rbda/axes/time",
             "LineOutputVariable",
             self.configuration["frames"]["duration"],
             units="ps",
@@ -194,18 +194,18 @@ class RigidBodyDynamicsAnalysis(IJob):
                 else:
                     units = "rad2/ps2"
                 self._outputData.add(
-                    f"rbvcf/{mol_name}/vcf/lab/{i}/{j}",
+                    f"rbda/{mol_name}/vcf/lab/{i}/{j}",
                     "LineOutputVariable",
                     (self.configuration["frames"]["n_frames"],),
-                    axis="rbvcf/axes/time",
+                    axis="rbda/axes/time",
                     units=units,
                     main_result=j == "com_iso",
                 )
                 self._outputData.add(
-                    f"rbvcf/{mol_name}/vcf/mol/{i}/{j}",
+                    f"rbda/{mol_name}/vcf/mol/{i}/{j}",
                     "LineOutputVariable",
                     (self.configuration["frames"]["n_frames"],),
-                    axis="rbvcf/axes/time",
+                    axis="rbda/axes/time",
                     units=units,
                 )
                 if i == "tt":
@@ -215,18 +215,18 @@ class RigidBodyDynamicsAnalysis(IJob):
                 else:
                     units = "rad2"
                 self._outputData.add(
-                    f"rbvcf/{mol_name}/msd/lab/{i}/{j}",
+                    f"rbda/{mol_name}/msd/lab/{i}/{j}",
                     "LineOutputVariable",
                     (self.configuration["frames"]["n_frames"],),
-                    axis="rbvcf/axes/time",
+                    axis="rbda/axes/time",
                     units=units,
                     main_result=j == "com_iso",
                 )
                 self._outputData.add(
-                    f"rbvcf/{mol_name}/msd/mol/{i}/{j}",
+                    f"rbda/{mol_name}/msd/mol/{i}/{j}",
                     "LineOutputVariable",
                     (self.configuration["frames"]["n_frames"],),
-                    axis="rbvcf/axes/time",
+                    axis="rbda/axes/time",
                     units=units,
                 )
 
@@ -455,32 +455,32 @@ class RigidBodyDynamicsAnalysis(IJob):
         vcf_lab, vcf_mol, msd_lab, msd_mol, mol_name = x
         n_molecules = self.n_molecules[mol_name]
 
-        self._outputData[f"rbvcf/{mol_name}/vcf/lab/tt/com_iso"] += (
+        self._outputData[f"rbda/{mol_name}/vcf/lab/tt/com_iso"] += (
             vcf_lab[0] + vcf_lab[6] + vcf_lab[11]
         ) / (3 * n_molecules)
-        self._outputData[f"rbvcf/{mol_name}/vcf/lab/rr/ang_iso"] += (
+        self._outputData[f"rbda/{mol_name}/vcf/lab/rr/ang_iso"] += (
             vcf_lab[15] + vcf_lab[18] + vcf_lab[20]
         ) / (3 * n_molecules)
 
-        self._outputData[f"rbvcf/{mol_name}/vcf/mol/tt/com_iso"] += (
+        self._outputData[f"rbda/{mol_name}/vcf/mol/tt/com_iso"] += (
             vcf_mol[0] + vcf_mol[6] + vcf_mol[11]
         ) / (3 * n_molecules)
-        self._outputData[f"rbvcf/{mol_name}/vcf/mol/rr/ang_iso"] += (
+        self._outputData[f"rbda/{mol_name}/vcf/mol/rr/ang_iso"] += (
             vcf_mol[15] + vcf_mol[18] + vcf_mol[20]
         ) / (3 * n_molecules)
 
-        self._outputData[f"rbvcf/{mol_name}/msd/lab/tt/com_iso"] += (
+        self._outputData[f"rbda/{mol_name}/msd/lab/tt/com_iso"] += (
             msd_lab[0] + msd_lab[6] + msd_lab[11]
         ) / (3 * n_molecules)
-        self._outputData[f"rbvcf/{mol_name}/msd/lab/rr/ang_iso"] += (
+        self._outputData[f"rbda/{mol_name}/msd/lab/rr/ang_iso"] += (
             msd_lab[15] + msd_lab[18] + msd_lab[20]
         ) / (3 * n_molecules)
 
-        self._outputData[f"rbvcf/{mol_name}/msd/mol/tt/com_iso"] += (
+        self._outputData[f"rbda/{mol_name}/msd/mol/tt/com_iso"] += (
             msd_mol[0] + msd_mol[6] + msd_mol[11]
         ) / (3 * n_molecules)
 
-        self._outputData[f"rbvcf/{mol_name}/msd/mol/rr/ang_iso"] += (
+        self._outputData[f"rbda/{mol_name}/msd/mol/rr/ang_iso"] += (
             msd_mol[15] + msd_mol[18] + msd_mol[20]
         ) / (3 * n_molecules)
 
@@ -497,16 +497,16 @@ class RigidBodyDynamicsAnalysis(IJob):
                 2,
             )
         ):
-            self._outputData[f"rbvcf/{mol_name}/vcf/lab/{a}{b}/{j}{k}"] += (
+            self._outputData[f"rbda/{mol_name}/vcf/lab/{a}{b}/{j}{k}"] += (
                 vcf_lab[i] / n_molecules
             )
-            self._outputData[f"rbvcf/{mol_name}/vcf/mol/{a}{b}/{j}{k}"] += (
+            self._outputData[f"rbda/{mol_name}/vcf/mol/{a}{b}/{j}{k}"] += (
                 vcf_mol[i] / n_molecules
             )
-            self._outputData[f"rbvcf/{mol_name}/msd/lab/{a}{b}/{j}{k}"] += (
+            self._outputData[f"rbda/{mol_name}/msd/lab/{a}{b}/{j}{k}"] += (
                 msd_lab[i] / n_molecules
             )
-            self._outputData[f"rbvcf/{mol_name}/msd/mol/{a}{b}/{j}{k}"] += (
+            self._outputData[f"rbda/{mol_name}/msd/mol/{a}{b}/{j}{k}"] += (
                 msd_mol[i] / n_molecules
             )
 
