@@ -408,15 +408,13 @@ class RigidBodyDynamicsAnalysis(IJob):
         q_mat[:, 2, 2] = -2 * quat[:, 1]
         v_ang_mol = np.einsum("tij,tj->ti", q_mat, v_quat) @ axis_frame.T
 
-        v_lab = np.concatenate((v_com_lab, v_ang_lab), axis=-1)
         vcf_lab = scipy_cross_correlate(
-            v_lab,
+            np.concatenate((v_com_lab, v_ang_lab), axis=-1),
             self.n_configs,
             self.n_frames,
         )
-        v_mol = np.concatenate((v_com_mol, v_ang_mol), axis=-1)
         vcf_mol = scipy_cross_correlate(
-            v_mol,
+            np.concatenate((v_com_mol, v_ang_mol), axis=-1),
             self.n_configs,
             self.n_frames,
         )
