@@ -20,6 +20,7 @@ from collections import Counter
 
 import numpy as np
 from scipy import fft
+from scipy.integrate import cumulative_trapezoid
 
 from MDANSE.MolecularDynamics.Analysis import scipy_cross_correlate
 from MDANSE.Framework.Jobs.IJob import IJob
@@ -419,9 +420,34 @@ class RigidBodyDynamicsAnalysis(IJob):
             self.n_frames,
         )
 
-        r_com_mol = np.einsum("tij,ti->tj", rot_mat, r_com_lab) @ axis_frame.T
-        msd_lab = msd_cross_terms(r_com_lab, self.n_configs, self.n_frames)
-        msd_mol = msd_cross_terms(r_com_mol, self.n_configs, self.n_frames)
+        r_ang_lab = cumulative_trapezoid(
+            v_ang_lab,
+            dx=self.configuration["frames"]["time_step"],
+            axis=0,
+            initial=0.0,
+        )
+        r_com_mol = cumulative_trapezoid(
+            v_com_mol,
+            dx=self.configuration["frames"]["time_step"],
+            axis=0,
+            initial=0.0,
+        )
+        r_ang_mol = cumulative_trapezoid(
+            v_ang_mol,
+            dx=self.configuration["frames"]["time_step"],
+            axis=0,
+            initial=0.0,
+        )
+        msd_lab = msd_cross_terms(
+            np.concatenate((r_com_lab, r_ang_lab), axis=-1),
+            self.n_configs,
+            self.n_frames,
+        )
+        msd_mol = msd_cross_terms(
+            np.concatenate((r_com_mol, r_ang_mol), axis=-1),
+            self.n_configs,
+            self.n_frames,
+        )
 
         return index, (vcf_lab, vcf_mol, msd_lab, msd_mol, mol_name)
 
@@ -444,10 +470,18 @@ class RigidBodyDynamicsAnalysis(IJob):
         ) / (3 * n_molecules)
 
         self._outputData[f"rbvcf/{mol_name}/msd/lab/tt/com_iso"] += (
-            msd_lab[0] + msd_lab[3] + msd_lab[5]
+            msd_lab[0] + msd_lab[6] + msd_lab[11]
         ) / (3 * n_molecules)
+        self._outputData[f"rbvcf/{mol_name}/msd/lab/rr/ang_iso"] += (
+            msd_lab[15] + msd_lab[18] + msd_lab[20]
+        ) / (3 * n_molecules)
+
         self._outputData[f"rbvcf/{mol_name}/msd/mol/tt/com_iso"] += (
-            msd_mol[0] + msd_mol[3] + msd_mol[5]
+            msd_mol[0] + msd_mol[6] + msd_mol[11]
+        ) / (3 * n_molecules)
+
+        self._outputData[f"rbvcf/{mol_name}/msd/mol/rr/ang_iso"] += (
+            msd_mol[15] + msd_mol[18] + msd_mol[20]
         ) / (3 * n_molecules)
 
         for i, ((a, j), (b, k)) in enumerate(
@@ -468,6 +502,12 @@ class RigidBodyDynamicsAnalysis(IJob):
             )
             self._outputData[f"rbvcf/{mol_name}/vcf/mol/{a}{b}/{j}{k}"] += (
                 vcf_mol[i] / n_molecules
+            )
+            self._outputData[f"rbvcf/{mol_name}/msd/lab/{a}{b}/{j}{k}"] += (
+                msd_lab[i] / n_molecules
+            )
+            self._outputData[f"rbvcf/{mol_name}/msd/mol/{a}{b}/{j}{k}"] += (
+                msd_mol[i] / n_molecules
             )
 
     def finalize(self):
