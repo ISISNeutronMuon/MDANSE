@@ -127,7 +127,7 @@ class Voronoi(IJob):
         self.dim = 3
 
         self._outputData.add(
-            "voronoi/mean_volume",
+            "voronoi/mean_volume/total",
             "LineOutputVariable",
             (self.numberOfSteps,),
             units="nm3",
@@ -136,7 +136,7 @@ class Voronoi(IJob):
         )
 
         self._outputData.add(
-            "voronoi/mean_neighbour_count",
+            "voronoi/mean_neighbour_count/total",
             "LineOutputVariable",
             (self.nb_init_pts,),
             axis="voronoi/axes/indices/all",
@@ -163,9 +163,24 @@ class Voronoi(IJob):
             self._outputData.add(
                 f"voronoi/neighbour_count/{element_name}",
                 "SurfaceOutputVariable",
-                (self.numberOfSteps, self.nb_init_pts),
+                (self.numberOfSteps, len(index_list)),
                 units="au",
                 axis=f"voronoi/axes/time|voronoi/axes/indices/{element_name}",
+            )
+            self._outputData.add(
+                f"voronoi/mean_volume/{element_name}",
+                "LineOutputVariable",
+                (self.numberOfSteps,),
+                units="nm3",
+                axis="voronoi/axes/time",
+                main_result=True,
+            )
+            self._outputData.add(
+                f"voronoi/mean_neighbour_count/{element_name}",
+                "LineOutputVariable",
+                (len(index_list),),
+                axis=f"voronoi/axes/indices/{element_name}",
+                units="au",
             )
 
     def run_step(self, index):
@@ -228,8 +243,8 @@ class Voronoi(IJob):
         """
         volumes = x[0]
         neighbour_count = x[1]
-        self._outputData["voronoi/mean_volume"][index] = np.mean(volumes)
-        self._outputData["voronoi/mean_neighbour_count"][:] += neighbour_count
+        self._outputData["voronoi/mean_volume/total"][index] = np.mean(volumes)
+        self._outputData["voronoi/mean_neighbour_count/total"][:] += neighbour_count
         for element_name, index_list in self.index_per_element.items():
             self._outputData[f"voronoi/volume/{element_name}"][index, :] = volumes[
                 index_list
@@ -237,12 +252,22 @@ class Voronoi(IJob):
             self._outputData[f"voronoi/neighbour_count/{element_name}"][index, :] = (
                 neighbour_count[index_list]
             )
+            self._outputData[f"voronoi/mean_volume/{element_name}"][index] = np.mean(
+                volumes[index_list]
+            )
+            self._outputData[f"voronoi/mean_neighbour_count/{element_name}"][:] += (
+                neighbour_count[index_list]
+            )
 
     def finalize(self):
         """
         Finalize the job.
         """
-        self._outputData["voronoi/mean_neighbour_count"][:] /= self.numberOfSteps
+        self._outputData["voronoi/mean_neighbour_count/total"][:] /= self.numberOfSteps
+        for element_name in self.index_per_element:
+            self._outputData[f"voronoi/mean_neighbour_count/{element_name}"][:] /= (
+                self.numberOfSteps
+            )
 
         self._outputData.write(
             self.configuration["output_files"]["root"],

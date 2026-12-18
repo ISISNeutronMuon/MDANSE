@@ -455,7 +455,10 @@ class Trajectory:
 
         """
         all_elements = np.array(self.atom_names)
-        unique_elements = set(always_iterable(self.selection_getter(all_elements)))
+        if self._selection:
+            unique_elements = set(always_iterable(self.selection_getter(all_elements)))
+        else:
+            unique_elements = set(all_elements)
         indices_per_element = {
             element: [ind for ind in self.atom_indices if all_elements[ind] == element]
             for element in unique_elements
