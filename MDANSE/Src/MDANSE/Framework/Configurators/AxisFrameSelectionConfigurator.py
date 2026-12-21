@@ -96,13 +96,8 @@ class AxisFrameSelectionConfigurator(IConfigurator):
                         self.error_status = f"Atom index {i} is out of range. Molecule {molecule} has {n_atms} atoms."
                         return
                 except ValueError:
-                    if i == 0 and idx != "COM":
-                        self.error_status = "The first anchor should be convertible to a number or the string 'COM'."
-                        return
-                    elif i != 0:
-                        self.error_status = (
-                            f"Atom index {i} unable to be converted to an integer."
-                        )
+                    if idx != "COM":
+                        self.error_status = "The anchor should be convertible to a number or the string 'COM'."
                         return
                     j = "COM"
                 vals.append(j)

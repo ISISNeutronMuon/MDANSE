@@ -261,8 +261,8 @@ class RigidBodyDynamicsAnalysis(IJob):
         mole_int_0 = r_int[0]
 
         anchor_0 = np.zeros(3) if anchor_0 == "COM" else mole_int_0[anchor_0]
-        anchor_1 = mole_int_0[anchor_1]
-        anchor_2 = mole_int_0[anchor_2]
+        anchor_1 = np.zeros(3) if anchor_1 == "COM" else mole_int_0[anchor_1]
+        anchor_2 = np.zeros(3) if anchor_2 == "COM" else mole_int_0[anchor_2]
 
         # molecular axis frame
         x = anchor_1 - anchor_0

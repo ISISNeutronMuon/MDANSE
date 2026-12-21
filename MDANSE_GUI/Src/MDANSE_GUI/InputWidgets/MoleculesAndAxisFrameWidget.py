@@ -82,13 +82,13 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
         self._fields = []
         for i, mol_name in enumerate(unique_molecules):
             self._layout.addWidget(QLabel(mol_name), i + 1, 0)
-            index_elements = [
+            index_elements = ["COM"] + [
                 str(x) for x in range(len(self.mol_dict[mol_name]["atom_indices"]))
             ]
 
             box_0 = QComboBox(self._base)
             box_0.setEditable(False)
-            box_0.addItems(["COM", *index_elements])
+            box_0.addItems(index_elements)
             box_0.setCurrentText("COM")
             box_0.setToolTip(self._anchor_tooltip)
             box_0.currentTextChanged.connect(self.updateValue)
