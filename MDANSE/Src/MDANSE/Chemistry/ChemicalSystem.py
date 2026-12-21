@@ -303,12 +303,8 @@ class ChemicalSystem:
                 for i, j in mapping.items():
                     atm_i = self.rdkit_mol.GetAtomWithIdx(i)
                     atm_j = submolecule.GetAtomWithIdx(j)
-                    self.rdkit_mol.GetAtomWithIdx(i).SetFormalCharge(
-                        atm_j.GetFormalCharge()
-                    )
-                    self.rdkit_mol.GetAtomWithIdx(i).SetHybridization(
-                        atm_j.GetHybridization()
-                    )
+                    atm_i.SetFormalCharge(atm_j.GetFormalCharge())
+                    atm_i.SetHybridization(atm_j.GetHybridization())
 
     def rdkit_detect_rings(self):
         """Determine ring information for the rdkit_mol.
