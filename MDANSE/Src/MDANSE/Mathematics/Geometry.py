@@ -112,6 +112,37 @@ def moment_of_inertia(
     return moi
 
 
+def points_collinear(points: FloatArray, tolerance: float) -> bool:
+    """Check whether a set of points lies on a straight line.
+
+    The points are considered collinear if their RMS distance from
+    the line which fits them best is at most tolerance. The sum of
+    the squared distances from this line is the sum of the squares of
+    all but the largest singular value of the centred coordinates.
+    Coincident points are collinear.
+
+    Parameters
+    ----------
+    points : FloatArray
+        The coordinates of the points as an n x 3-array.
+    tolerance : float
+        The largest RMS distance of the points from the best-fit line,
+        in the units of the coordinates, for which the points are
+        considered collinear.
+
+    Returns
+    -------
+    bool
+        True if the points are collinear.
+    """
+    points = np.asarray(points, dtype=float)
+    if len(points) < 3:
+        return True
+    singular_values = np.linalg.svd(points - points.mean(axis=0), compute_uv=False)
+    rms_distance = np.sqrt(np.sum(singular_values[1:] ** 2) / len(points))
+    return bool(rms_distance <= tolerance)
+
+
 def generate_sphere_points(n_samples: int) -> FloatArray:
     """Returns list of 3d coordinates of points on a sphere using the
     Golden Section Spiral algorithm.
