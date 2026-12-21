@@ -301,8 +301,14 @@ class ChemicalSystem:
                         mol_bond.GetEndAtom().SetIsAromatic(True)
 
                 for i, j in mapping.items():
-                    charge = submolecule.GetAtomWithIdx(j).GetFormalCharge()
-                    self.rdkit_mol.GetAtomWithIdx(i).SetFormalCharge(charge)
+                    atm_i = self.rdkit_mol.GetAtomWithIdx(i)
+                    atm_j = submolecule.GetAtomWithIdx(j)
+                    self.rdkit_mol.GetAtomWithIdx(i).SetFormalCharge(
+                        atm_j.GetFormalCharge()
+                    )
+                    self.rdkit_mol.GetAtomWithIdx(i).SetHybridization(
+                        atm_j.GetHybridization()
+                    )
 
     def rdkit_detect_rings(self):
         """Determine ring information for the rdkit_mol.
