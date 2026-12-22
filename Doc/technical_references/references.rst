@@ -176,3 +176,8 @@ References
    Environment and exposure to solvent of protein atoms. Lysozyme and insulin,
    "Journal of Molecular Biology", Volume 79, Issue 2, 1973, pp. 351-371,
    DOI: 10.1016/0022-2836(73)90011-9.
+
+.. [Ref49] Guillaume Chevrot, Konrad Hinsen, Gerald R. Kneller;
+   Model-free simulation approach to molecular diffusion tensors.
+   J. Chem. Phys. 21 October 2013; 139 (15): 154110.
+   https://doi.org/10.1063/1.4823996

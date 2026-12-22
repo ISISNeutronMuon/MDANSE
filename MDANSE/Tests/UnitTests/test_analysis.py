@@ -3,7 +3,9 @@ import pytest
 from MDANSE.MolecularDynamics.Analysis import (AnalysisError,
                                                mean_square_displacement_many,
                                                mean_square_fluctuation,
-                                               radius_of_gyration)
+                                               radius_of_gyration,
+                                               scipy_correlate_2D,
+                                               scipy_cross_correlate)
 
 COORDS = [
     np.array([[0, 0, 0], [0, 0, 0], [0, 0, 0]], dtype=float),
@@ -44,3 +46,27 @@ def test_mean_square_fluctuation(coords, root, expected):
 def test_radius_of_gyration(coords, masses, root, expected):
     rog = radius_of_gyration(coords, masses, root=root)
     assert rog == expected
+
+
+@pytest.mark.parametrize("coords_0, coords_1, n_configs, n_frames, sum_axis, expected", [
+    (COORDS[0], COORDS[0], 2, 2, 1, np.array([0.0, 0.0])),
+    (COORDS[0], COORDS[1], 2, 2, 1, np.array([0.0, 0.0])),
+    (COORDS[1], COORDS[1], 2, 2, 1, np.array([4.5, 6.0])),
+    (COORDS[3], COORDS[3], 2, 3, 1, np.array([6.0, 17.5, 15.0])),
+])
+def test_scipy_correlate_2D(coords_0, coords_1, n_configs, n_frames, sum_axis, expected):
+    corr = scipy_correlate_2D(coords_0, coords_1, n_configs, n_frames, sum_axis)
+    assert np.allclose(corr, expected)
+
+
+@pytest.mark.parametrize("coords_0, n_configs, n_frames, expected", [
+    (COORDS[0], 2, 2, np.array(
+        [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0],
+         [0.0, 0.0]])),
+    (COORDS[1], 2, 2, np.array(
+        [[2.5, 4.0], [1.5, 2.5], [1.5, 2.5], [1.0, 1.0], [1.0, 1.0],
+         [1.0, 1.0]])),
+])
+def test_scipy_cross_correlate(coords_0, n_configs, n_frames, expected):
+    corr = scipy_cross_correlate(coords_0, n_configs, n_frames)
+    assert np.allclose(np.array(corr), expected)

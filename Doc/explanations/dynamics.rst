@@ -12,6 +12,7 @@ This section contains background theory for following plugins:
 -  :ref:`analysis-pcf`
 -  :ref:`analysis-pps`
 -  :ref:`analysis-rtcf`
+-  :ref:`analysis-rbda`
 -  :ref:`root-mean-square-deviation`
 -  :ref:`root-mean-square-fluctuation`
 -  :ref:`analysis-vhf`
@@ -245,6 +246,115 @@ Angle at time :math:`t` is calculated as the following:
 
 The general result is :math:`C_{l}(t) = \langle P_{l}[\cos(\phi(t))] \rangle`,
 where :math:`P_{l}[x]` is the Legendre polynomial of the order :math:`l`.
+
+
+.. _analysis-rbda:
+
+Rigid Body Dynamics Analysis
+''''''''''''''''''''''''''''
+
+To analyse the dynamics of complex molecular systems it is often desirable
+to consider the overall motion of molecules or molecular subunits. The motion of a
+rigid-body can be fully determined by the dynamics of the centroid, which may be
+the centre-of-mass, and the dynamics of the angular coordinates describing the
+orientation of the rigid body. The angular coordinates are the appropriate
+variables to compute angular correlation functions of molecular systems in space and
+time. In most cases, however, these rigid body coordinates are not directly
+available from MD simulations since MD algorithms typically work in cartesian
+coordinates. Molecules are either treated as flexible, or, if they are treated as
+rigid, constraints are taken into account in the framework of cartesian coordinates.
+A rigid-body trajectory coordinates can be generated from an MD trajectory by
+fitting to a reference structures (in rigid body dynamics analysis this is the
+structure at the initial time step) to the corresponding structure in each time
+frame of the trajectory. Here fit means the optimal superposition of the structures
+in a least-squares sense, a more detailed presentation is given in [Ref24]_.
+
+From the fitting procedure a series of centre of mass and quaternion coordinates
+are obtained. From this centre of mass and angular mean squared displacements and
+velocity correlation functions including all cross terms between the COM and angular
+terms are calculated [Ref49]_. All results are given relative to both the laboratory and
+molecular axis frames. Here the laboratory frame means the axis of the MD simulation
+and the molecular frame relative to the molecular axis defined by the user prior
+to running the calculation.
+
+In MDANSE the molecular axis is derived from three anchor (:math:`\mathbf{r}_0`,
+:math:`\mathbf{r}_1`, and :math:`\mathbf{r}_2`) points on the molecule
+
+.. math::
+   :label: analysis-rbda-1
+
+   \begin{aligned}
+   \mathbf{x} &= \mathbf{r}_1 - \mathbf{r}_0 \\
+   \mathbf{z} &= \mathbf{x} \times (\mathbf{r}_2 - \mathbf{r}_0) \\
+   \mathbf{y} &= \mathbf{z} \times \mathbf{x}
+   \end{aligned}
+
+and then normalised to obtain :math:`\hat{\mathbf{x}}`, :math:`\hat{\mathbf{y}}`,
+and :math:`\hat{\mathbf{z}}` which are the molecular axis. MDANSE also
+has the option to rotate and align the molecular axis frame to the MOI axis with
+the :math:`\hat{\mathbf{z}}` direction pointing along the MOI axis with the
+smallest MOI and :math:`\hat{\mathbf{x}}` with the largest. A conversion
+of the centre of mass positions and velocities in the lab frame to the
+molecular frame is done via the rotation matrix
+
+.. math::
+   :label: analysis-rbda-2
+
+   \mathbf{R}(q(t)) = \begin{pmatrix}
+   {q_{0}^{2} + q_{1}^{2} - q_{2}^{2} - q_{3}^{2}} & {2\left( {{- q_{0}}{q_{3} + q_{1}}q_{2}} \right)} & {2\left( {q_{0}{q_{2} + q_{1}}q_{3}} \right)} \\
+   {2\left( {q_{0}{q_{3} + q_{1}}q_{2}} \right)} & {q_{0}^{2} + q_{2}^{2} - q_{1}^{2} - q_{3}^{2}} & {2\left( {{- q_{0}}{q_{1} + q_{2}}q_{3}} \right)} \\
+   {2\left( {{- q_{0}}{q_{2} + q_{1}}q_{3}} \right)} & {2\left( {q_{0}{q_{1} + q_{2}}q_{3}} \right)} & {q_{0}^{2} + q_{3}^{2} - q_{1}^{2} - q_{2}^{2}} \\
+   \end{pmatrix}
+
+so that
+
+.. math::
+   :label: analysis-rbda-3
+
+   \mathbf{v}_{\text{com}}^{\text{M}}(t) = \mathbf{R}^{\mathrm{T}}(q(t))\mathbf{v}_{\text{com}}^{\text{L}}(t)
+
+where :math:`\mathbf{v}_{\text{com}}^{\text{M}}(t)` and :math:`\mathbf{v}_{\text{com}}^{\text{L}}(t)`
+are the centre of mass velocities in the molecular and laboratory axis frames.
+While angular velocities in the laboratory and molecular axis frames
+are obtained via the equations
+
+.. math::
+   :label: analysis-rbda-4
+
+   \begin{pmatrix}
+   \omega_x^{\text{L}} \\ \omega_y^{\text{L}} \\ \omega_z^{\text{L}}
+   \end{pmatrix} =
+   2 \begin{pmatrix}
+   - q_1 & q_0 & - q_3 & q_2 \\
+   - q_2 & q_3 & q_0 & - q_1 \\
+   - q_3 & - q_2 & q_1 & q_0 \\
+   \end{pmatrix}
+   \begin{pmatrix}
+   \dot{q_0} \\ \dot{q_1} \\ \dot{q_2} \\ \dot{q_3}
+   \end{pmatrix}
+
+.. math::
+   :label: analysis-rbda-5
+
+   \begin{pmatrix}
+   \omega_x^{\text{M}} \\ \omega_y^{\text{M}} \\ \omega_z^{\text{M}}
+   \end{pmatrix} =
+   2 \begin{pmatrix}
+   - q_1 & q_0 & q_3 & - q_2 \\
+   - q_2 & -q_3 & q_0 & q_1 \\
+   - q_3 & q_2 & -q_1 & q_0 \\
+   \end{pmatrix}
+   \begin{pmatrix}
+   \dot{q_0} \\ \dot{q_1} \\ \dot{q_2} \\ \dot{q_3}
+   \end{pmatrix}
+
+where :math:`\omega_{x}^{\text{L}}` is the angular velocity around the
+:math:`x`-axis of the laboratory axis frame and :math:`\omega_{x}^{\text{M}}` is
+the angular velocity around the :math:`x`-axis of the molecular axis frame.
+Centre of mass and angular displacements are obtained via a numerical
+integration of the velocities. Center of mass and angular mean squared displacements and
+velocity correlation function are obtained following methods similar to
+those described in :ref:`analysis-msd` and :ref:`analysis-vcf`.
 
 
 .. _root-mean-square-deviation:

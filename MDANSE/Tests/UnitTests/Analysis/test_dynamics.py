@@ -8,6 +8,7 @@ from MDANSE.Framework.Jobs.IJob import IJob
 short_traj = CONV_DIR / "short_trajectory_after_changes.mdt"
 mdmc_traj = CONV_DIR / "Ar_mdmc_h5md.h5"
 com_traj = CONV_DIR / "com_trajectory.mdt"
+mini_TIP4P_water = CONV_DIR / "mini_TIP4P_water.mdt"
 
 
 @pytest.mark.parametrize("interp_order", [1, 2, 3])
@@ -191,6 +192,38 @@ def test_dynamics_analysis(
         assert out_file.is_file()
 
     assert log_file.is_file()
+
+
+
+def test_rigid_body_dynamics_analysis(generate_benchmarks, tmp_path):
+    temp_name = tmp_path / "output"
+    out_file = temp_name.with_suffix(".mda")
+    log_file = temp_name.with_suffix(".log")
+    result_file = RESULTS_DIR / "dynamics_analysis_mini_TIP4P_water_RigidBodyDynamicsAnalysis.mda"
+
+    if generate_benchmarks:
+        temp_name = result_file.with_suffix("")
+
+    parameters = {
+        "axis_frame": [("Du1_H2_O1", "COM", "1", "2", True)],
+        "derivative_order": 3,
+        "frames": [0, 100, 1, 50],
+        "output_files": (temp_name, ("MDAFormat",), "INFO"),
+        "trajectory": mini_TIP4P_water,
+    }
+
+    job = IJob.create("RigidBodyDynamicsAnalysis")
+    job.run(parameters, status=True)
+
+    if generate_benchmarks:
+        return
+
+    assert out_file.is_file()
+    assert log_file.is_file()
+
+    compare_hdf5(
+        out_file, result_file, ("/rbda/Du1_H2_O1/msd", "/rbda/Du1_H2_O1/vcf")
+    )
 
 
 def test_output_axis_preview(tmp_path, parameters):
