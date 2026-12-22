@@ -113,8 +113,8 @@ def msd_cross_terms(
 def scipy_correlate_2D(
     input_array_1: FloatArray,
     input_array_2: FloatArray,
-    n_frames: int,
     n_configs: int,
+    n_frames: int,
     sum_axis: int = 1,
 ) -> FloatArray:
     """Calculates the cross correlation between two time series arrays.
@@ -137,7 +137,7 @@ def scipy_correlate_2D(
     FloatArray
         The correlation function between two time series arrays.
     """
-    fast_len = fft.next_fast_len(n_frames)
+    fast_len = fft.next_fast_len(input_array_1.shape[0])
     v = fft.rfft(input_array_1, n=fast_len, axis=0)
     w = fft.rfft(input_array_2[:n_configs], n=fast_len, axis=0)
     return (
@@ -167,9 +167,9 @@ def mean_square_displacement_many(coords: FloatArray, n_configs: int) -> FloatAr
     r2 = coords * coords
     window = np.ones((n_configs, n_atoms, 3))
     # correlate the coordinates
-    rtr0 = scipy_correlate_2D(coords, coords, n_frames, n_configs, sum_axis=2)
+    rtr0 = scipy_correlate_2D(coords, coords, n_configs, n_frames, sum_axis=2)
     # correlate the squares
-    r2t = scipy_correlate_2D(r2, window, n_frames, n_configs, sum_axis=2)
+    r2t = scipy_correlate_2D(r2, window, n_configs, n_frames, sum_axis=2)
     return r2t[0, :] + r2t - 2 * rtr0
 
 

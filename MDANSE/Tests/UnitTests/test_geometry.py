@@ -17,7 +17,7 @@ import unittest
 
 import numpy
 
-from MDANSE.Mathematics.Geometry import center_of_mass
+from MDANSE.Mathematics.Geometry import center_of_mass, points_collinear
 
 
 class TestGeometry(unittest.TestCase):
@@ -55,4 +55,34 @@ class TestGeometry(unittest.TestCase):
                 center_of_mass(coords, masses=masses),
                 numpy.array([0.5, 0.5, 0.0], dtype=numpy.float64),
             )
+        )
+
+    def test_points_collinear_true(self):
+        coords = numpy.array(
+            [
+                [-1, 0, 0],
+                [0, 0, 0],
+                [1, 0, 0],
+                [2, 0, 0],
+                [4, 0, 0],
+            ],
+            dtype=numpy.float64,
+        )
+        self.assertTrue(
+            points_collinear(coords, 1e-4)
+        )
+
+    def test_points_collinear_false(self):
+        coords = numpy.array(
+            [
+                [-1, 0, 0],
+                [0, 0, 0],
+                [1, 0, 1],
+                [2, 0, 0],
+                [4, 0, 0],
+            ],
+            dtype=numpy.float64,
+        )
+        self.assertFalse(
+            points_collinear(coords, 1e-4)
         )
