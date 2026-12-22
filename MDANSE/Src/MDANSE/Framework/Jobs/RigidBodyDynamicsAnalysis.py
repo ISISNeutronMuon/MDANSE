@@ -27,7 +27,6 @@ from MDANSE.Mathematics.Geometry import moment_of_inertia
 from MDANSE.Mathematics.Signal import differentiate
 from MDANSE.MolecularDynamics.Analysis import msd_cross_terms, scipy_cross_correlate
 
-
 if TYPE_CHECKING:
     from MDANSE.util_types import FloatArray
 
