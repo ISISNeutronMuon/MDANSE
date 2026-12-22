@@ -159,7 +159,7 @@ class MoleculesAndAxisFrameWidget(WidgetBase):
         self._selection_tooltip = "Run calculation with this molecule."
 
     @Slot(int)
-    def button_clicked(self, button_id):
+    def button_clicked(self, button_id: int):
         """Open a window that shows a preview of molecule."""
         selected_name = self._fields[button_id][0]
         molecule_changed = self.selected_name != selected_name

@@ -31,7 +31,28 @@ class AnalysisError(Exception):
     pass
 
 
-def scipy_cross_correlate(series, n_configs, n_frames):
+def scipy_cross_correlate(
+    series: FloatArray, n_configs: int, n_frames: int
+) -> list[FloatArray]:
+    """Calculates the cross correlation function between different terms
+    in the last index of series e.g. if the series has in the last index
+    coordinates x, y, and z then the cross correlation function return
+    the correlation functions c_xx, c_xy, c_xz, c_yy, c_yz, and c_zz.
+
+    Parameters
+    ----------
+    series : FloatArray
+        The time series.
+    n_configs : int
+        Size of the window used to correlated positions.
+    n_frames : int
+        Number of frames the resulting correlation function will have.
+
+    Returns
+    -------
+    list[FloatArray]
+        A list of the cross correlation results.
+    """
     fast_len = fft.next_fast_len(series.shape[0])
     v = fft.rfft(series, n=fast_len, axis=0)
     w = fft.rfft(series[:n_configs], n=fast_len, axis=0)
@@ -44,7 +65,28 @@ def scipy_cross_correlate(series, n_configs, n_frames):
     return cfs
 
 
-def msd_cross_terms(coords, n_configs, n_frames):
+def msd_cross_terms(
+    coords: FloatArray, n_configs: int, n_frames: int
+) -> list[FloatArray]:
+    """Calculates the means squared displacement between different terms
+    in the last index of coords e.g. if coords has in its last index
+    coordinates x, y, and z then msd returns the MSD <(x(t)-x(0))(x(t)-x(0))>,
+    <(x(t)-x(0))(y(t)-y(0))>, <(x(t)-x(0))(y(t)-y(0))>, and, etc.
+
+    Parameters
+    ----------
+    coords : FloatArray
+        The time series of coordinates.
+    n_configs : int
+        Size of the window used to correlated positions.
+    n_frames : int
+        Number of frames the resulting correlation function will have.
+
+    Returns
+    -------
+    list[FloatArray]
+        A list of the MSD cross terms.
+    """
     fast_len = fft.next_fast_len(coords.shape[0])
 
     u = fft.rfft(coords, n=fast_len, axis=0)
@@ -74,7 +116,27 @@ def scipy_correlate_2D(
     n_frames: int,
     n_configs: int,
     sum_axis: int = 1,
-):
+) -> FloatArray:
+    """Calculates the cross correlation between two time series arrays.
+
+    Parameters
+    ----------
+    input_array_1 : FloatArray
+        A time series array.
+    input_array_2 : FloatArray
+        A time series array.
+    n_configs : int
+        Size of the window used to correlated positions.
+    n_frames : int
+        Number of frames the resulting correlation function will have.
+    sum_axis : int
+        Sum over a specific indexes prior to the iFFT.
+
+    Returns
+    -------
+    FloatArray
+        The correlation function between two time series arrays.
+    """
     fast_len = fft.next_fast_len(n_frames)
     v = fft.rfft(input_array_1, n=fast_len, axis=0)
     w = fft.rfft(input_array_2[:n_configs], n=fast_len, axis=0)

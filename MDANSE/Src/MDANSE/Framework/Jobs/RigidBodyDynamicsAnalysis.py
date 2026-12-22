@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import itertools as it
 from collections import Counter
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.integrate import cumulative_trapezoid
@@ -27,7 +28,11 @@ from MDANSE.Mathematics.Signal import differentiate
 from MDANSE.MolecularDynamics.Analysis import msd_cross_terms, scipy_cross_correlate
 
 
-def quaternion_multiply(q2, q1):
+if TYPE_CHECKING:
+    from MDANSE.util_types import FloatArray
+
+
+def quaternion_multiply(q2: FloatArray, q1: FloatArray) -> FloatArray:
     w2, x2, y2, z2 = q2
     w1, x1, y1, z1 = q1
     return np.array(
@@ -40,17 +45,17 @@ def quaternion_multiply(q2, q1):
     )
 
 
-def rotation_matrix(q):
+def rotation_matrix(q: FloatArray) -> FloatArray:
     """Rotation matrix from quaternions, G. Chevrot (2013) Eq. (25).
 
     Parameters
     ----------
-    q : np.array
+    q : FloatArray
         Array of quaternions for each time step.
 
     Returns
     -------
-    np.array
+    FloatArray
         Rotation matrices for each time step.
 
     References
@@ -426,7 +431,9 @@ class RigidBodyDynamicsAnalysis(IJob):
 
         return index, (vcf_lab, vcf_mol, msd_lab, msd_mol, mol_name)
 
-    def combine(self, index: int, x: tuple):
+    def combine(
+        self, index: int, x: tuple[FloatArray, FloatArray, FloatArray, FloatArray, str]
+    ):
         results, mol_name = x[:4], x[4]
         labels = ["vcf/lab", "vcf/mol", "msd/lab", "msd/mol"]
         n_molecules = self.n_molecules[mol_name]
