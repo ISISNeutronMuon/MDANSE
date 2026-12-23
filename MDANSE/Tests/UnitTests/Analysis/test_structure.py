@@ -71,7 +71,7 @@ def parameters():
     ],
     ids=lambda x: x[0],
 )
-@pytest.mark.parametrize("running_mode", [("single-core", 1)], ids=lambda x: x[0])
+@pytest.mark.parametrize("running_mode", [("single-core", 1), ("multicore", -4)], ids=lambda x: x[0])
 @pytest.mark.parametrize("output_format", ["MDAFormat"])
 def test_structure_analysis(
     generate_benchmarks,
