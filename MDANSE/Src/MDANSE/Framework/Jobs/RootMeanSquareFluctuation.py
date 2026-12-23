@@ -79,7 +79,7 @@ class RootMeanSquareFluctuation(IJob):
         self.numberOfSteps = len(self.grouped_indices)
 
         self.group_molecules = self.configuration["grouping_level"]["value"] != "atom"
-        self.ele_idxs = {}
+        self.ele_pos = {}  # atom index to position in its rmsf/{name} array
 
         all_names = self.trajectory.atom_names
         self._names = [all_names[index] for index in self.trajectory.atom_indices]
@@ -120,7 +120,7 @@ class RootMeanSquareFluctuation(IJob):
                 for job_i, at_i in enumerate(self.trajectory.atom_indices)
                 if self._names[job_i] == name
             ]
-            self.ele_idxs[name] = 0
+            self.ele_pos.update({at_i: k for k, at_i in enumerate(idxs)})
             self._outputData.add(
                 f"rmsf/axes/indices/{name}",
                 "LineOutputVariable",
@@ -189,8 +189,7 @@ class RootMeanSquareFluctuation(IJob):
             output_index = self.atom_index_mapping[at_index]
             self._outputData["rmsf/all"][output_index] = x[arr_index]
             name = self._names[output_index]
-            self._outputData[f"rmsf/{name}"][self.ele_idxs[name]] = x[arr_index]
-            self.ele_idxs[name] += 1
+            self._outputData[f"rmsf/{name}"][self.ele_pos[at_index]] = x[arr_index]
 
     def finalize(self):
         """Finalizes the calculations (e.g. averaging the total term, output
