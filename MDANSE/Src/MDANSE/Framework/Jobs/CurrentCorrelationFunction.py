@@ -520,7 +520,7 @@ class CurrentCorrelationFunction(IJob):
                 :,
                 0,
                 0,
-            ] / (3 * n_configs * norm)
+            ] / (n_configs * norm)
             self._outputData[f"ccf/j(q,t)_long/{pair_str}"][index, :] += corr_l.real
             corr_t = correlate(
                 rho_t[label_i], rho_t[label_j][:n_configs], mode="valid"
@@ -528,7 +528,7 @@ class CurrentCorrelationFunction(IJob):
                 :,
                 0,
                 0,
-            ] / (3 * n_configs * norm)
+            ] / (n_configs * norm)
             self._outputData[f"ccf/j(q,t)_trans/{pair_str}"][index, :] += corr_t.real
 
     def finalize(self):
@@ -613,11 +613,11 @@ class CurrentCorrelationFunction(IJob):
         fact = n_selected / n_total
 
         jqtLongTotal = weighted_sum(self._outputData, "ccf/j(q,t)_long/%s", self.labels)
-        self._outputData["ccf/j(q,t)_long/total"][:] = jqtLongTotal
+        self._outputData["ccf/j(q,t)_long/total"][:] = jqtLongTotal / fact
         jqtTransTotal = weighted_sum(
             self._outputData, "ccf/j(q,t)_trans/%s", self.labels
         )
-        self._outputData["ccf/j(q,t)_trans/total"][:] = jqtTransTotal
+        self._outputData["ccf/j(q,t)_trans/total"][:] = jqtTransTotal / fact
         self._outputData["ccf/j(q,t)_long/total"].scaling_factor = fact
         self._outputData["ccf/j(q,t)_trans/total"].scaling_factor = fact
         add_grouped_totals(
@@ -642,11 +642,13 @@ class CurrentCorrelationFunction(IJob):
         )
 
         sqfLongTotal = weighted_sum(self._outputData, "ccf/J(q,f)_long/%s", self.labels)
-        self._outputData["ccf/J(q,f)_long/total"][:] = sqfLongTotal
+        self._outputData["ccf/J(q,f)_long/total"][:] = sqfLongTotal / fact
+        self._outputData["ccf/J(q,f)_long/total"].scaling_factor = fact
         sqfTransTotal = weighted_sum(
             self._outputData, "ccf/J(q,f)_trans/%s", self.labels
         )
-        self._outputData["ccf/J(q,f)_trans/total"][:] = sqfTransTotal
+        self._outputData["ccf/J(q,f)_trans/total"][:] = sqfTransTotal / fact
+        self._outputData["ccf/J(q,f)_trans/total"].scaling_factor = fact
         add_grouped_totals(
             self.trajectory,
             self._outputData,

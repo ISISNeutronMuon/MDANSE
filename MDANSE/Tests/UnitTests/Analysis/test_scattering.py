@@ -166,8 +166,6 @@ def test_ccf(generate_benchmarks, tmp_path, traj_info, qvector_grid):
         result_file,
         ["ccf"],
         startswith=True,
-        scale_result=True,
-        scale_benchmark=True,
         atol=1e-6,
         compare_axis=True,
     )
