@@ -111,7 +111,7 @@ class AreaPerMolecule(IJob):
             "LineOutputVariable",
             (self.configuration["frames"]["number"],),
             axis="apm/axes/time",
-            units="1/nm2",
+            units="nm2",
             main_result=True,
         )
 
