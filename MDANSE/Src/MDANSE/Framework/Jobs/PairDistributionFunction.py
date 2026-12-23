@@ -217,16 +217,15 @@ class PairDistributionFunction(DistanceHistogram):
         if self.intra:
             for i in ("/intra", "/inter", ""):
                 labels = self.labels_intra if i == "/intra" else self.labels
-                assign_weights(self._outputData, weight_dict, f"pdf{i}/%s", labels)
+                for j in ("pdf", "rdf", "tcf"):
+                    assign_weights(self._outputData, weight_dict, f"{j}{i}/%s", labels)
                 pdf = weighted_sum(self._outputData, f"pdf{i}/%s", labels)
                 self._outputData[f"pdf{i}/total"][:] = pdf / factor
                 self._outputData[f"rdf{i}/total"][:] = (
                     shellSurfaces * self.averageDensity * pdf / factor
                 )
                 self._outputData[f"tcf{i}/total"][:] = (
-                    densityFactor
-                    * self.averageDensity
-                    * (pdf / factor if i == "/intra" else (pdf - factor) / factor)
+                    weighted_sum(self._outputData, f"tcf{i}/%s", labels) / factor
                 )
                 for j in ("pdf", "rdf", "tcf"):
                     self._outputData[f"{j}{i}/total"].scaling_factor = factor
@@ -243,14 +242,15 @@ class PairDistributionFunction(DistanceHistogram):
                         partial_result=j == "pdf" and i == "",
                     )
         else:
-            assign_weights(self._outputData, weight_dict, "pdf/%s", self.labels)
+            for j in ("pdf", "rdf", "tcf"):
+                assign_weights(self._outputData, weight_dict, f"{j}/%s", self.labels)
             pdf = weighted_sum(self._outputData, "pdf/%s", self.labels)
             self._outputData["pdf/total"][:] = pdf / factor
             self._outputData["rdf/total"][:] = (
                 shellSurfaces * self.averageDensity * pdf / factor
             )
             self._outputData["tcf/total"][:] = (
-                densityFactor * self.averageDensity * (pdf - factor) / factor
+                weighted_sum(self._outputData, "tcf/%s", self.labels) / factor
             )
             self._outputData["pdf/total"].scaling_factor = factor
             self._outputData["rdf/total"].scaling_factor = factor
