@@ -681,7 +681,7 @@ class CurrentCorrelationFunction(IJob):
             self._outputData["ccf/J(q,f)_long/ideal/total"][:] = sqfLongTotal / fact
             self._outputData["ccf/J(q,f)_long/ideal/total"].scaling_factor = fact
             sqfTransTotal = weighted_sum(
-                self._outputData, "J(q,f)_trans/ideal/%s", self.labels
+                self._outputData, "ccf/J(q,f)_trans/ideal/%s", self.labels
             )
             self._outputData["ccf/J(q,f)_trans/ideal/total"][:] = sqfTransTotal / fact
             self._outputData["ccf/J(q,f)_trans/ideal/total"].scaling_factor = fact
