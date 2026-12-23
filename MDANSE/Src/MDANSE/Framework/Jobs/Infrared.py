@@ -176,6 +176,12 @@ class Infrared(IJob):
         ddipole = np.zeros(
             (self.configuration["frames"]["number"], 3), dtype=np.float64
         )
+        masses = [
+            self.trajectory.get_atom_property(
+                self.chemical_system.atom_list[idx], "atomic_weight"
+            )
+            for idx in molecule
+        ]
         for i, frame_index in enumerate(
             range(
                 self.configuration["frames"]["first"],
@@ -184,15 +190,9 @@ class Infrared(IJob):
             )
         ):
             configuration = self.trajectory.configuration(frame_index)
-            masses = [
-                self.trajectory.get_atom_property(
-                    self.chemical_system.atom_list[index], "atomic_weight"
-                )
-                for index in molecule
-            ]
             charges = self.trajectory.charges(frame_index)
             contiguous_configuration = configuration.contiguous_configuration(
-                self.grouped_indices
+                [molecule]
             )
             coords = contiguous_configuration.coordinates[molecule]
             com = center_of_mass(coords, masses)
