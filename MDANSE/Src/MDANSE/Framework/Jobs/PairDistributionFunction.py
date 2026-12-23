@@ -225,9 +225,7 @@ class PairDistributionFunction(DistanceHistogram):
                     shellSurfaces * self.averageDensity * pdf / factor
                 )
                 self._outputData[f"tcf{i}/total"][:] = (
-                    densityFactor
-                    * self.averageDensity
-                    * (pdf / factor if i == "/intra" else (pdf - factor) / factor)
+                    weighted_sum(self._outputData, f"tcf{i}/%s", labels) / factor
                 )
                 for j in ("pdf", "rdf", "tcf"):
                     self._outputData[f"{j}{i}/total"].scaling_factor = factor
@@ -251,8 +249,8 @@ class PairDistributionFunction(DistanceHistogram):
             self._outputData["rdf/total"][:] = (
                 shellSurfaces * self.averageDensity * pdf / factor
             )
-            self._outputData["tcf/total"][:] = (
-                densityFactor * self.averageDensity * (pdf - factor) / factor
+            self._outputData["tcf/total"][:] = weighted_sum(
+                self._outputData, "tcf/%s", self.labels
             )
             self._outputData["pdf/total"].scaling_factor = factor
             self._outputData["rdf/total"].scaling_factor = factor
