@@ -251,7 +251,7 @@ class PairDistributionFunction(DistanceHistogram):
             )
             self._outputData["tcf/total"][:] = weighted_sum(
                 self._outputData, "tcf/%s", self.labels
-            )
+            ) / factor
             self._outputData["pdf/total"].scaling_factor = factor
             self._outputData["rdf/total"].scaling_factor = factor
             self._outputData["tcf/total"].scaling_factor = factor
