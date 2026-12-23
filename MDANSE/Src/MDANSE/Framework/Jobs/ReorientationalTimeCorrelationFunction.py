@@ -231,7 +231,7 @@ class ReorientationalTimeCorrelationFunction(IJob):
                 frame_index,
             )
             coordinates = configuration.contiguous_configuration(
-                self.grouped_indices
+                [molecule]
             ).coordinates[molecule]
             if self.inner_index2 is not None:
                 ref_pos = coordinates[self.inner_index2]
