@@ -334,7 +334,6 @@ class CurrentCorrelationFunction(IJob):
             return index, None
 
         qvec_weights = self.configuration["q_vectors"]["value"][shell]["weights"]
-        qvec_weights_sqrt = np.sqrt(qvec_weights)
 
         trajectory = self.trajectory
         cell_present = True
@@ -398,6 +397,7 @@ class CurrentCorrelationFunction(IJob):
 
         qVectors = qVectors[:, non_zero]
         qvec_weights = qvec_weights[non_zero]
+        qvec_weights_sqrt = np.sqrt(qvec_weights)
         qVectors2 = qVectors2[non_zero]
         nQVectors = qVectors.shape[1]
         if not cell_fixed:
