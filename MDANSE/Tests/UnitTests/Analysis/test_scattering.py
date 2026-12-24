@@ -13,6 +13,7 @@ from MDANSE.Framework.Jobs.IJob import IJob
 short_traj = CONV_DIR / "short_trajectory_after_changes.mdt"
 mdmc_traj = CONV_DIR / "Ar_mdmc_h5md.h5"
 com_traj = CONV_DIR / "com_trajectory.mdt"
+dftb_traj = CONV_DIR / "dftb.mdt"
 
 
 @pytest.fixture(scope="module")
@@ -166,8 +167,6 @@ def test_ccf(generate_benchmarks, tmp_path, traj_info, qvector_grid):
         result_file,
         ["ccf"],
         startswith=True,
-        scale_result=True,
-        scale_benchmark=True,
         atol=1e-6,
         compare_axis=True,
     )
@@ -545,3 +544,49 @@ def test_dcsf_selection_discards_atoms(tmp_path, qvector_grid):
 
     assert four_atom_total_signal/two_atom_total_signal > 1.15
 
+
+def test_ccf_with_selection(generate_benchmarks, tmp_path, qvector_grid):
+    temp_name = tmp_path / "output"
+    out_file = temp_name.with_suffix(".mda")
+    log_file = temp_name.with_suffix(".log")
+    text_file = tmp_path / "output_text.tar"
+    result_file = RESULTS_DIR / f"ccf_selection_dftb.mda"
+
+    if generate_benchmarks:
+        temp_name = result_file.with_suffix("")
+
+    selection = ('{"0": {"function_name": "select_all", "operation_type": "union"}, '
+                 '"1": {"function_name": "select_dummy", "operation_type": "difference"}, '
+                 '"2": {"function_name": "invert_selection"}, '
+                 '"3": {"function_name": "select_atoms", "atom_types": ["H"], "operation_type": "union"}}')
+
+    parameters = {
+        "atom_selection": selection,
+        "atom_transmutation": None,
+        "frames": (0, 10, 1, 5),
+        "instrument_resolution": ("Ideal", {}),
+        "output_files": (temp_name, ("MDAFormat", "TextFormat"), "INFO"),
+        "q_vectors": qvector_grid,
+        "running_mode": ("single-core",),
+        "trajectory": dftb_traj,
+        "weights": "b_coherent",
+    }
+
+    ccf = IJob.create("CurrentCorrelationFunction")
+    ccf.run(parameters, status=True)
+
+    if generate_benchmarks:
+        return
+
+    assert out_file.is_file()
+    assert log_file.is_file()
+    assert text_file.is_file()
+
+    compare_hdf5(
+        out_file,
+        result_file,
+        ["ccf"],
+        startswith=True,
+        atol=1e-6,
+        compare_axis=True,
+    )
