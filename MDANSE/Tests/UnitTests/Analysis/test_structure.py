@@ -280,3 +280,35 @@ def test_intermolecular_part_is_zero_for_single_molecule(tmp_path, parameters):
     assert "pdf/inter/total" in results
     assert "pdf/intra/total" in results
     np.testing.assert_allclose(results["pdf/inter/total"], 0.0, equal_nan=True)
+
+
+def test_pdf_with_minimum_dist_set(
+    generate_benchmarks,
+    tmp_path,
+    parameters,
+):
+    job_type, outputs = "PairDistributionFunction", ["pdf", "rdf", "tcf"]
+    temp_name = tmp_path / "output"
+    log_file = temp_name.with_suffix(".log")
+    result_file = RESULTS_DIR / f"pdf_with_mini_dist_short_traj_{job_type}.mda"
+
+    if generate_benchmarks:
+        temp_name = result_file.with_suffix("")
+
+    parameters["trajectory"] = short_traj
+    parameters["output_files"] = (temp_name, ("MDAFormat",), "INFO")
+    parameters["r_values"] = [0.5, 1.0, 0.01]
+
+    job = IJob.create(job_type)
+    job.run(parameters, status=True)
+
+    if generate_benchmarks:
+        return
+
+    out_file = temp_name.with_suffix(".mda")
+
+    assert out_file.is_file()
+
+    compare_hdf5(out_file, result_file, tuple(outputs), startswith=True, compare_axis=True)
+
+    assert log_file.is_file()
