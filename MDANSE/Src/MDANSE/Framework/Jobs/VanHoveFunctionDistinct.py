@@ -159,7 +159,7 @@ def van_hove_distinct(
                 (len(mols_sub), 1)
             )
             distance_array = distance_array_2D(reference, subset_coords, cell)
-            bin_values = ((distance_array - rmin) / dr).astype(int)
+            bin_values = np.floor((distance_array - rmin) / dr).astype(int)
             if ref_indices[0] == sub_indices[0]:
                 diag_len = min(len(ref_indices), len(sub_indices))
                 bin_values[range(diag_len), range(diag_len)] = -1
@@ -270,7 +270,7 @@ def van_hove_distinct_all_inter(
                 type_indices_ref[type1] = np.where(symbolindex[ref_indices] == type1)[0]
                 type_indices_sub[type1] = np.where(symbolindex[sub_indices] == type1)[0]
             distance_array = distance_array_2D(reference, subset_coords, cell)
-            bin_values = ((distance_array - rmin) / dr).astype(int)
+            bin_values = np.floor((distance_array - rmin) / dr).astype(int)
             if ref_indices[0] == sub_indices[0]:
                 diag_len = min(len(ref_indices), len(sub_indices))
                 bin_values[range(diag_len), range(diag_len)] = -1

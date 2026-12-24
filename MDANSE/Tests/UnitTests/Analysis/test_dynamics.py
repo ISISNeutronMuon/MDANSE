@@ -202,3 +202,49 @@ def test_output_axis_preview(tmp_path, parameters):
     job.setup(parameters)
     axes = job.preview_output_axis()
     assert len(axes) == 1  # we only use the axis for the main result
+
+
+@pytest.mark.parametrize(
+    "job_info",
+    [
+        ("VanHoveFunctionDistinct", ["vh"], False),
+        ("VanHoveFunctionSelf", ["vh"], False),
+    ],
+    ids=lambda x: x[0],
+)
+def test_vh_with_mini_dist(
+    generate_benchmarks,
+    tmp_path,
+    parameters,
+    job_info,
+):
+    job_type, outputs, normalised = job_info
+    outputs = tuple(outputs)
+
+    temp_name = tmp_path / "output"
+    log_file = temp_name.with_suffix(".log")
+    result_file = RESULTS_DIR / f"vh_with_mini_mdmc_traj_{job_type}.mda"
+
+    if generate_benchmarks:
+        temp_name = result_file.with_suffix("")
+
+    parameters["trajectory"] = mdmc_traj
+    parameters["output_files"] = (temp_name, ("MDAFormat",), "INFO")
+    parameters["r_values"] = [0.1, 1.0, 0.01]
+
+    job = IJob.create(job_type)
+    job.run(parameters, status=True)
+
+    if generate_benchmarks:
+        return
+
+    out_file = temp_name.with_suffix(".mda")
+
+    assert out_file.is_file()
+
+    compare_hdf5(
+        out_file, result_file, outputs, startswith=True, scale_result=normalised,
+        compare_axis=True
+    )
+
+    assert log_file.is_file()

@@ -70,14 +70,11 @@ def van_hove_self(
         x0 = xyz[i]
         r_array = xyz[i : i + n_frames] - x0.reshape((1, n_atoms, 3))
         distance_array = np.sqrt((r_array**2).sum(axis=2))
-        bins = ((distance_array - rmin) / dr).astype(int)
-        valid_bins = np.logical_and(
-            bins >= 0, bins < nbins
-        )  # atom_index, corr_distance, frame_index
-        for at_ind in range(n_atoms):
-            for j in range(n_frames):
-                if valid_bins[j, at_ind]:
-                    histograms[bins[j, at_ind], j, at_ind] += cell_vols[i + j]
+        bins = np.floor((distance_array - rmin) / dr).astype(int)
+        j_idx, at_idx = np.nonzero(np.logical_and(bins >= 0, bins < nbins))
+        np.add.at(
+            histograms, (bins[j_idx, at_idx], j_idx, at_idx), cell_vols[i + j_idx]
+        )
     return histograms
 
 
@@ -280,10 +277,7 @@ class VanHoveFunctionSelf(IJob):
             step=step,
         )
         cell_vols = np.array(
-            [
-                self.trajectory.configuration(i).unit_cell.volume
-                for i in range(first, last, step)
-            ],
+            [self.trajectory.unit_cell(i).volume for i in range(first, last, step)],
         )
 
         histograms = np.zeros((self.n_mid_points, self.n_frames, len(atom_index_group)))
