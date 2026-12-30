@@ -24,6 +24,7 @@ from qtpy.QtWidgets import (
     QFileDialog,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QSpinBox,
 )
@@ -185,10 +186,32 @@ class OutputTrajectoryWidget(WidgetBase):
             "Save file",  # the label of the window
             str(self.default_path),  # the initial search path
             self.file_association,  # text string specifying the file name filter.
+            options=QFileDialog.Option.DontConfirmOverwrite,
         )
-        if len(new_value[0]) > 0:
-            self._field.setText(str(Path(new_value[0])))
-            self.updateValue()
+        if not new_value[0]:
+            return
+
+        root = Path(new_value[0])
+        output = self._configurator.output_path(root)
+        if output.absolute() in self._session.reserved_filenames:
+            QMessageBox.warning(
+                self._base,
+                "Trajectory in use",
+                f"{output} is open or being written to. Choose another name.",
+            )
+            return
+        if output.exists():
+            answer = QMessageBox.question(
+                self._base,
+                "Replace trajectory?",
+                f"{output} already exists. Replace it?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        self._field.setText(str(root))
+        self.updateValue()
 
     def get_widget_value(self):
         self._configurator.forbidden_files = self._session.reserved_filenames

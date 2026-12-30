@@ -64,6 +64,13 @@ class OutputTrajectoryConfigurator(IConfigurator):
         self.forbidden_files = []
         self._chunk_limit = (1, 128)
 
+    def output_path(self, root: Path) -> Path:
+        """Resolve the trajectory path used for validation and writing."""
+        extension = IFormat.create(self.format).extension
+        if root.suffix == extension:
+            return root
+        return root.with_suffix(root.suffix + extension)
+
     def configure(self, value: tuple):
         self._original_input = value
 
@@ -115,11 +122,8 @@ class OutputTrajectoryConfigurator(IConfigurator):
 
         self["root"] = root
         self["format"] = self.format
-        self["extension"] = IFormat.create(self.format).extension
-        temp_name = root
-        if self["extension"] != root.suffix:  # capture most extension lengths
-            temp_name = root.with_suffix(root.suffix + self["extension"])
-        self["file"] = temp_name
+        self["file"] = self.output_path(root)
+        self["extension"] = self["file"].suffix
 
         if self["file"].absolute() in self.forbidden_files:
             self.error_status = f"File {self['file']} is either open or being written into. Please pick another name."
